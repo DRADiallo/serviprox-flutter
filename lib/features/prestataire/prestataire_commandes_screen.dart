@@ -75,8 +75,8 @@ class _PrestataireCommandesScreenState
 
     // FCM → refresh silencieux automatique
   _fcmListener = () {
-    if (_prestataireId > 0 && mounted) _loadCommandes();
-  };
+  if (_prestataireId > 0 && mounted) _loadCommandes(triggerSetState: true);
+};
   commandeRefreshTrigger.addListener(_fcmListener!);
   }
 
@@ -97,52 +97,54 @@ class _PrestataireCommandesScreenState
   }
   _prestataireId = id;
   await Future.wait([_loadConfig(), _loadCommandes()]);
-  if (mounted) setState(() => _loading = false);  //  AJOUT CETTE LIGNE
+  if (mounted) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() => _loading = false);
+    });
+  }
 }
 
   // ── Charger la configuration du prestataire ────────────────────────────
   Future<void> _loadConfig() async {
-    try {
-      final token = await AuthStorage.getToken();
-      final res = await http.get(
-        Uri.parse('${ApiConstants.prestataireConfig}/$_prestataireId'),
-        headers: {'Authorization': 'Bearer $token'},
-      );
-      if (res.statusCode == 200) {
-        final data = jsonDecode(res.body) as Map<String, dynamic>;
+  try {
+    final token = await AuthStorage.getToken();
+    final res = await http.get(
+      Uri.parse('${ApiConstants.prestataireConfig}/$_prestataireId'),
+      headers: {'Authorization': 'Bearer $token'},
+    );
+    if (res.statusCode == 200) {
+      final data = jsonDecode(res.body) as Map<String, dynamic>;
 
-        // ✅ FIX: lire depuis 'etapes' (List) ou 'etapesJson' (String)
-        // PAS 'etapesEffectivesJson' qui n'existe pas dans ConfigPrestataireDTO
-        List<String> etapes = [];
-        final etapesRaw = data['etapes'];
-        if (etapesRaw is List) {
-          etapes = etapesRaw.map((e) => e.toString()).toList();
-        } else {
-          final etapesJson = data['etapesJson'] as String? ?? '[]';
-          try {
-            etapes = (jsonDecode(etapesJson) as List).cast<String>();
-          } catch (_) {}
-        }
-
-        final avecAgent = data['avecAgent'] as bool? ?? false;
-        final exigeDevis = data['exigeDevis'] as bool? ?? false;
-
-        List<Map<String, dynamic>> agents = [];
-        if (avecAgent) agents = await _fetchAgents(_prestataireId);
-
-        if (mounted) {
-          setState(() {
-            _configEtapes = etapes;
-            _avecAgent = avecAgent;
-            _exigeDevis = exigeDevis;
-            _agents = agents;
-          });
-        }
+      // ✅ FIX: lire depuis 'etapes' (List) ou 'etapesJson' (String)
+      // PAS 'etapesEffectivesJson' qui n'existe pas dans ConfigPrestataireDTO
+      List<String> etapes = [];
+      final etapesRaw = data['etapes'];
+      if (etapesRaw is List) {
+        etapes = etapesRaw.map((e) => e.toString()).toList();
+      } else {
+        final etapesJson = data['etapesJson'] as String? ?? '[]';
+        try {
+          etapes = (jsonDecode(etapesJson) as List).cast<String>();
+        } catch (_) {}
       }
-    } catch (e) {
-      debugPrint('Config error: $e');
+
+      final avecAgent = data['avecAgent'] as bool? ?? false;
+      final exigeDevis = data['exigeDevis'] as bool? ?? false;
+
+      List<Map<String, dynamic>> agents = [];
+      if (avecAgent) agents = await _fetchAgents(_prestataireId);
+
+      // ✅ Affectations directes — pas de setState ici
+      // _init() fait le seul setState final après Future.wait
+      _configEtapes = etapes;
+      _avecAgent = avecAgent;
+      _exigeDevis = exigeDevis;
+      _agents = agents;
     }
+  } catch (e) {
+    debugPrint('Config error: $e');
   }
+}
 
   Future<List<Map<String, dynamic>>> _fetchAgents(int prestataireId) async {
     try {
@@ -161,24 +163,27 @@ class _PrestataireCommandesScreenState
   }
 
   // ── Charger les commandes du prestataire ───────────────────────────────
-  Future<void> _loadCommandes() async {
-    try {
-      final token = await AuthStorage.getToken();
-      final res = await http.get(
-        Uri.parse('${ApiConstants.commandes}/prestataire/$_prestataireId'),
-        headers: {'Authorization': 'Bearer $token'},
-      );
-      if (res.statusCode == 200) {
-        final list = (jsonDecode(res.body) as List).cast<Map<String, dynamic>>();
-        if (mounted) setState(() { _commandes = list; }); // ← _loading géré par _init()
+  Future<void> _loadCommandes({bool triggerSetState = false}) async {
+  try {
+    final token = await AuthStorage.getToken();
+    final res = await http.get(
+      Uri.parse('${ApiConstants.commandes}/prestataire/$_prestataireId'),
+      headers: {'Authorization': 'Bearer $token'},
+    );
+    if (res.statusCode == 200) {
+      final list = (jsonDecode(res.body) as List).cast<Map<String, dynamic>>();
+      if (triggerSetState) {
+        if (mounted) setState(() { _commandes = list; });
       } else {
-      if (mounted) setState(() { _error = 'Erreur ${res.statusCode}'; _loading = false; });
+        _commandes = list;
       }
-    } catch (e) {
-      if (mounted) setState(() { _error = 'Connexion impossible'; _loading = false; });
+    } else {
+      if (mounted) setState(() { _error = 'Erreur ${res.statusCode}'; _loading = false; });
     }
+  } catch (e) {
+    if (mounted) setState(() { _error = 'Connexion impossible'; _loading = false; });
   }
-
+}
   // ── Index dans la barre de progression ──────────────────────────────────
   // CREE=0, CONFIRMEE=1, EN_COURS → position selon etapeCourante Couche 2,
   // ATTENTE_PAIEMENT = avant-dernière, CLOTUREE = dernière
@@ -434,6 +439,7 @@ class _PrestataireCommandesScreenState
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: ElevatedButton.styleFrom(
+              minimumSize: const Size(0, 36),   // ← ligne ajoutée
               backgroundColor: Colors.orange,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             ),
@@ -584,7 +590,11 @@ class _PrestataireCommandesScreenState
         final f = _filtres[i];
         final sel = f == _filtreActif;
         return GestureDetector(
-          onTap: () => setState(() => _filtreActif = f),
+          onTap: () {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() => _filtreActif = f);
+    });
+  },
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 150),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
@@ -617,7 +627,7 @@ class _PrestataireCommandesScreenState
     }
     return RefreshIndicator(
       color: AppColors.green,
-      onRefresh: _loadCommandes,
+      onRefresh: () => _loadCommandes(triggerSetState: true),
       child: ListView.builder(
         padding: const EdgeInsets.all(16),
         itemCount: liste.length,
@@ -637,17 +647,28 @@ class _PrestataireCommandesScreenState
     final devisEnAttente = cmd['devisEnAttente'] == true;
     final isAttentePaiement = statut == 'ATTENTE_PAIEMENT';
 
-    return GestureDetector(
-      onTap: () => _ouvrirDetail(cmd),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        decoration: BoxDecoration(
+    // return GestureDetector(
+    //   onTap: () => _ouvrirDetail(cmd),
+    //   child: Container(
+    //     margin: const EdgeInsets.only(bottom: 12),
+    //     decoration: BoxDecoration(
+    //       color: Colors.white,
+    //       borderRadius: BorderRadius.circular(12),
+    //       boxShadow: [BoxShadow(
+    //           color: Colors.black.withOpacity(0.06),
+    //           blurRadius: 8, offset: const Offset(0, 2))],
+    //     ),
+    // ✅ PAR (Material + InkWell) :
+  return Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Material(
           color: Colors.white,
           borderRadius: BorderRadius.circular(12),
-          boxShadow: [BoxShadow(
-              color: Colors.black.withOpacity(0.06),
-              blurRadius: 8, offset: const Offset(0, 2))],
-        ),
+          elevation: 2,
+          shadowColor: Colors.black.withOpacity(0.08),
+          child: InkWell(
+            onTap: () => _ouvrirDetail(cmd),
+            borderRadius: BorderRadius.circular(12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
 
           // ── En-tête ──────────────────────────────────────────────────
@@ -797,6 +818,7 @@ class _PrestataireCommandesScreenState
                       fontSize: 12, color: Colors.white,
                       fontWeight: FontWeight.w500)),
                   style: ElevatedButton.styleFrom(
+                    minimumSize: const Size(0, 36),   // ← ligne ajoutée
                     backgroundColor: Colors.orange,
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8)),
@@ -811,6 +833,7 @@ class _PrestataireCommandesScreenState
                 ElevatedButton(
                   onPressed: () => _avancerStatut(cmd),
                   style: ElevatedButton.styleFrom(
+                    minimumSize: const Size(0, 36),   // ← ligne ajoutée
                     backgroundColor: AppColors.green,
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8)),
@@ -827,7 +850,8 @@ class _PrestataireCommandesScreenState
           ),
         ]),
       ),
-    );
+    ),
+  );
   }
 
   // Barre de progression miniature

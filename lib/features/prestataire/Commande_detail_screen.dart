@@ -24,6 +24,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
+import 'package:memoireserviprox/features/commande/bilan_dialog.dart';
 import '../../core/constants/api_constants.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/auth_storage.dart';
@@ -89,7 +90,14 @@ class _CommandeDetailScreenState extends State<CommandeDetailScreen> {
   @override
   void initState() {
     super.initState();
+     
+     
+
     _cmd = Map<String, dynamic>.from(widget.commande);
+    
+    debugPrint('=== COMMANDE KEYS: ${_cmd.keys.toList()}');
+    debugPrint('=== COMMANDE JSON: ${jsonEncode(_cmd)}');
+
     _configEtapes = List<String>.from(widget.etapesEffectives);
     _agents = List<Map<String, dynamic>>.from(widget.agents);
     _avecAgent = widget.avecAgent || widget.agents.isNotEmpty;
@@ -100,111 +108,161 @@ class _CommandeDetailScreenState extends State<CommandeDetailScreen> {
 
   // ── Index dans _fullEtapes ────────────────────────────────────────────────
   int get _etapeIndex {
-    final statut = _cmd['statut'] as String? ?? 'CREE';
-    final full = _fullEtapes;
-    switch (statut) {
-      case 'CREE':
-        return full.indexOf('CREE').clamp(0, full.length - 1);
-      case 'CONFIRMEE':
-        return full.indexOf('CONFIRMEE').clamp(0, full.length - 1);
-      case 'CLOTUREE':
-        return full.indexOf('CLOTUREE').clamp(0, full.length - 1);
-      case 'ATTENTE_PAIEMENT':
-        final idx = full.indexOf('ATTENTE_PAIEMENT');
-        return idx >= 0 ? idx : full.length - 2;
-      case 'ANNULEE':
-        return -1;
-      case 'EN_COURS':
-        final ec = (_cmd['etapeCourante'] as String? ?? '').toUpperCase(); // FIX
-        // Étapes métier = tout sauf les étapes fixes
-        final mid = full.where((e) =>
-            e != 'CREE' && e != 'CONFIRMEE' &&
-            e != 'ATTENTE_PAIEMENT' && e != 'CLOTUREE').toList();
-        final idx = mid.indexOf(ec);
-        final confirmIdx = full.indexOf('CONFIRMEE');
-        return idx >= 0 ? confirmIdx + 1 + idx : confirmIdx + 1;
-      default:
-        return 0;
+  final statut = _cmd['statut'] as String? ?? 'CREE';
+  if (statut == 'ANNULEE') return -1;
+  if (statut == 'EN_COURS') {
+    final ec = (_cmd['etapeCourante'] as String? ?? '').toUpperCase();
+    if (ec.isNotEmpty) {
+      final i = _fullEtapes.indexOf(ec);
+      if (i >= 0) return i;
     }
   }
+  return _fullEtapes.indexOf(statut).clamp(0, _fullEtapes.length - 1);
+}
+  // int get _etapeIndex {
+  //   final statut = _cmd['statut'] as String? ?? 'CREE';
+  //   final full = _fullEtapes;
+  //   switch (statut) {
+  //     case 'CREE':
+  //       return full.indexOf('CREE').clamp(0, full.length - 1);
+  //     case 'CONFIRMEE':
+  //       return full.indexOf('CONFIRMEE').clamp(0, full.length - 1);
+  //     case 'CLOTUREE':
+  //       return full.indexOf('CLOTUREE').clamp(0, full.length - 1);
+  //     case 'ATTENTE_PAIEMENT':
+  //       final idx = full.indexOf('ATTENTE_PAIEMENT');
+  //       return idx >= 0 ? idx : full.length - 2;
+  //     case 'ANNULEE':
+  //       return -1;
+  //     case 'EN_COURS':
+  //       final ec = (_cmd['etapeCourante'] as String? ?? '').toUpperCase(); // FIX
+  //       // Étapes métier = tout sauf les étapes fixes
+  //       final mid = full.where((e) =>
+  //           e != 'CREE' && e != 'CONFIRMEE' &&
+  //           e != 'ATTENTE_PAIEMENT' && e != 'CLOTUREE').toList();
+  //       final idx = mid.indexOf(ec);
+  //       final confirmIdx = full.indexOf('CONFIRMEE');
+  //       return idx >= 0 ? confirmIdx + 1 + idx : confirmIdx + 1;
+  //     default:
+  //       return 0;
+  //   }
+  // }
 
   // ── Prochaine transition ───────────────────────────────────────────────────
   Map<String, String?>? get _prochainStep {
-    final statut = _cmd['statut'] as String? ?? 'CREE';
-    final full = _fullEtapes;
-    final mid = full.where((e) =>
-        e != 'CREE' && e != 'CONFIRMEE' &&
-        e != 'ATTENTE_PAIEMENT' && e != 'CLOTUREE').toList();
+  final statut = _cmd['statut'] as String? ?? 'CREE';
+  final ec = (_cmd['etapeCourante'] as String? ?? '').toUpperCase();
+  if (statut == 'ANNULEE' || statut == 'CLOTUREE') return null;
+  if (statut == 'ATTENTE_PAIEMENT') return null; // client paie → prestataire bloqué
+  final full = _fullEtapes;
+  final posActuelle = (statut == 'EN_COURS' && ec.isNotEmpty) ? ec : statut;
+  final idx = full.indexOf(posActuelle);
+  if (idx < 0 || idx >= full.length - 1) return null;
+  return {'prochaine': full[idx + 1]};
+}
+  // Map<String, String?>? get _prochainStep {
+  //   final statut = _cmd['statut'] as String? ?? 'CREE';
+  //   final full = _fullEtapes;
+  //   final mid = full.where((e) =>
+  //       e != 'CREE' && e != 'CONFIRMEE' &&
+  //       e != 'ATTENTE_PAIEMENT' && e != 'CLOTUREE').toList();
 
-    switch (statut) {
-      case 'CREE':
-        // Si CONFIRMEE n'est pas configuré → sauter le bilan, aller directement
-        if (!full.contains('CONFIRMEE')) {
-          if (mid.isNotEmpty) return {'statut': 'EN_COURS', 'etapeCourante': mid.first};
-          final hasAttente = full.contains('ATTENTE_PAIEMENT');
-          return {'statut': hasAttente ? 'ATTENTE_PAIEMENT' : 'CLOTUREE', 'etapeCourante': null};
-        }
-        return {'statut': 'CONFIRMEE', 'etapeCourante': null};
-      case 'CONFIRMEE':
-        if (mid.isEmpty) {
-          // Pas d'étapes métier → aller à ATTENTE_PAIEMENT si configuré, sinon CLOTUREE
-          final hasAttente = full.contains('ATTENTE_PAIEMENT');
-          return {'statut': hasAttente ? 'ATTENTE_PAIEMENT' : 'CLOTUREE', 'etapeCourante': null};
-        }
-        return {'statut': 'EN_COURS', 'etapeCourante': mid.first};
-      case 'EN_COURS':
-        final ec = (_cmd['etapeCourante'] as String? ?? '').toUpperCase();
-        final idx = mid.indexOf(ec);
-        if (idx < 0 || idx == mid.length - 1) {
-          // Fin des étapes métier → ATTENTE_PAIEMENT si configuré, sinon CLOTUREE
-          final hasAttente = full.contains('ATTENTE_PAIEMENT');
-          return {'statut': hasAttente ? 'ATTENTE_PAIEMENT' : 'CLOTUREE', 'etapeCourante': null};
-        }
-        return {'statut': 'EN_COURS', 'etapeCourante': mid[idx + 1]};
-      // ATTENTE_PAIEMENT : c'est le CLIENT qui paie → prestataire ne peut pas avancer
-      case 'ATTENTE_PAIEMENT':
-      case 'CLOTUREE':
-      case 'ANNULEE':
-        return null;
-      default:
-        return null;
-    }
-  }
+  //   switch (statut) {
+  //     case 'CREE':
+  //       // Si CONFIRMEE n'est pas configuré → sauter le bilan, aller directement
+  //       if (!full.contains('CONFIRMEE')) {
+  //         if (mid.isNotEmpty) return {'statut': 'EN_COURS', 'etapeCourante': mid.first};
+  //         final hasAttente = full.contains('ATTENTE_PAIEMENT');
+  //         return {'statut': hasAttente ? 'ATTENTE_PAIEMENT' : 'CLOTUREE', 'etapeCourante': null};
+  //       }
+  //       return {'statut': 'CONFIRMEE', 'etapeCourante': null};
+  //     case 'CONFIRMEE':
+  //       if (mid.isEmpty) {
+  //         // Pas d'étapes métier → aller à ATTENTE_PAIEMENT si configuré, sinon CLOTUREE
+  //         final hasAttente = full.contains('ATTENTE_PAIEMENT');
+  //         return {'statut': hasAttente ? 'ATTENTE_PAIEMENT' : 'CLOTUREE', 'etapeCourante': null};
+  //       }
+  //       return {'statut': 'EN_COURS', 'etapeCourante': mid.first};
+  //     case 'EN_COURS':
+  //       final ec = (_cmd['etapeCourante'] as String? ?? '').toUpperCase();
+  //       final idx = mid.indexOf(ec);
+  //       if (idx < 0 || idx == mid.length - 1) {
+  //         // Fin des étapes métier → ATTENTE_PAIEMENT si configuré, sinon CLOTUREE
+  //         final hasAttente = full.contains('ATTENTE_PAIEMENT');
+  //         return {'statut': hasAttente ? 'ATTENTE_PAIEMENT' : 'CLOTUREE', 'etapeCourante': null};
+  //       }
+  //       return {'statut': 'EN_COURS', 'etapeCourante': mid[idx + 1]};
+  //     // ATTENTE_PAIEMENT : c'est le CLIENT qui paie → prestataire ne peut pas avancer
+  //     case 'ATTENTE_PAIEMENT':
+  //     case 'CLOTUREE':
+  //     case 'ANNULEE':
+  //       return null;
+  //     default:
+  //       return null;
+  //   }
+  // }
 
+  // String get _labelBoutonAction {
+  //   final statut = _cmd['statut'] as String? ?? 'CREE';
+  //   final full = _fullEtapes;
+  //   final mid = full.where((e) =>
+  //       e != 'CREE' && e != 'CONFIRMEE' &&
+  //       e != 'ATTENTE_PAIEMENT' && e != 'CLOTUREE').toList();
+
+  //   switch (statut) {
+  //     case 'CREE':
+  //       if (!full.contains('CONFIRMEE')) {
+  //         // Pas de bilan → démarrage direct
+  //         if (mid.isNotEmpty) return 'Démarrer la prestation';
+  //         final hasAttente = _fullEtapes.contains('ATTENTE_PAIEMENT');
+  //         return hasAttente ? 'Envoyer en paiement' : 'Clôturer la prestation';
+  //       }
+  //       return 'Confirmer et établir le bilan';
+  //     case 'CONFIRMEE':
+  //       if (mid.isEmpty) {
+  //         final hasAttente = _fullEtapes.contains('ATTENTE_PAIEMENT');
+  //         return hasAttente ? 'Envoyer en paiement' : 'Clôturer la prestation';
+  //       }
+  //       return 'Démarrer la prestation';
+  //     case 'EN_COURS':
+  //       final ec = (_cmd['etapeCourante'] as String? ?? '').toUpperCase();
+  //       final idx = mid.indexOf(ec);
+  //       if (idx >= 0 && idx < mid.length - 1) {
+  //         return 'Passer à : ${_cap(mid[idx + 1])}';
+  //       }
+  //       final hasAttente = _fullEtapes.contains('ATTENTE_PAIEMENT');
+  //       return hasAttente ? 'Terminer — demander le paiement' : 'Clôturer la prestation';
+  //     default:
+  //       return '';
+  //   }
+  // }
   String get _labelBoutonAction {
-    final statut = _cmd['statut'] as String? ?? 'CREE';
-    final full = _fullEtapes;
-    final mid = full.where((e) =>
-        e != 'CREE' && e != 'CONFIRMEE' &&
-        e != 'ATTENTE_PAIEMENT' && e != 'CLOTUREE').toList();
+  final statut = _cmd['statut'] as String? ?? 'CREE';
+  final ec = (_cmd['etapeCourante'] as String? ?? '').toUpperCase();
+  final full = _fullEtapes;
+  if (_prochainStep == null) return '';
 
-    switch (statut) {
-      case 'CREE':
-        if (!full.contains('CONFIRMEE')) {
-          // Pas de bilan → démarrage direct
-          if (mid.isNotEmpty) return 'Démarrer la prestation';
-          final hasAttente = _fullEtapes.contains('ATTENTE_PAIEMENT');
-          return hasAttente ? 'Envoyer en paiement' : 'Clôturer la prestation';
-        }
-        return 'Confirmer et établir le bilan';
-      case 'CONFIRMEE':
-        if (mid.isEmpty) {
-          final hasAttente = _fullEtapes.contains('ATTENTE_PAIEMENT');
-          return hasAttente ? 'Envoyer en paiement' : 'Clôturer la prestation';
-        }
-        return 'Démarrer la prestation';
-      case 'EN_COURS':
-        final ec = (_cmd['etapeCourante'] as String? ?? '').toUpperCase();
-        final idx = mid.indexOf(ec);
-        if (idx >= 0 && idx < mid.length - 1) {
-          return 'Passer à : ${_cap(mid[idx + 1])}';
-        }
-        final hasAttente = _fullEtapes.contains('ATTENTE_PAIEMENT');
-        return hasAttente ? 'Terminer — demander le paiement' : 'Clôturer la prestation';
-      default:
-        return '';
-    }
+  switch (statut) {
+    case 'CREE':
+      return full.contains('CONFIRMEE')
+          ? 'Confirmer et établir le bilan'
+          : 'Démarrer la prestation';
+    case 'CONFIRMEE':
+      return 'Démarrer la prestation';
+    case 'EN_COURS':
+      final posActuelle = ec.isNotEmpty ? ec : statut;
+      final idx = full.indexOf(posActuelle);
+      if (idx >= 0 && idx < full.length - 1) {
+        final prochaine = full[idx + 1];
+        if (prochaine == 'ATTENTE_PAIEMENT') return 'Terminer — demander le paiement';
+        if (prochaine == 'CLOTUREE') return 'Clôturer la prestation';
+        return '${_cap(posActuelle.replaceAll('_', ' '))} effectuée';
+      }
+      return 'Clôturer la prestation';
+    default:
+      return '';
   }
+}
 
   // ── Dialog bilan (montant total) ──────────────────────────────────────────
   // ✅ Délègue à BilanDialog (bilan_dialog.dart) — rollback = retirer l'import
@@ -221,56 +279,108 @@ class _CommandeDetailScreenState extends State<CommandeDetailScreen> {
 
   // ── PUT /api/commande/{id}/statut?statut=...&acteurId=...&etapeCourante=... ──
   Future<void> _avancerStatut() async {
-    final next = _prochainStep;
-    if (next == null) return;
+     if (_loading) return;  // ← AJOUTER CETTE LIGNE
+  final statut = _cmd['statut'] as String? ?? '';
+  final id = _cmd['id'];
+  final token = await AuthStorage.getToken();
+  final headers = {'Authorization': 'Bearer $token'};
 
-    // Si on confirme (CREE → CONFIRMEE) : afficher le bilan d'abord
-    if (next['statut'] == 'CONFIRMEE') {
-      final ok = await _showBilanDialog();
-      if (!ok) return;
-    }
-
+  // CREE → CONFIRMEE : bilan d'abord + fixer-prix
+  if (statut == 'CREE') {
+    final ok = await _showBilanDialog();
+    if (!ok) return;
     setState(() => _loading = true);
-    final token = await AuthStorage.getToken();
-    final id = _cmd['id'];
-
-    var url = '${ApiConstants.commandes}/$id/statut'
-        '?statut=${next['statut']}'
-        '&acteurId=${widget.prestataireId}';
-
-    if (next['etapeCourante'] != null) {
-      url += '&etapeCourante=${next['etapeCourante']}';
-    }
-    // Inclure le montant lors de la confirmation
-    if (next['statut'] == 'CONFIRMEE' && _montantTotal > 0) {
-      url += '&montantTotal=${_montantTotal.toStringAsFixed(0)}';
-    }
-
     try {
-      final res = await http.put(
-        Uri.parse(url),
-        headers: {'Authorization': 'Bearer $token'},
+      await http.put(
+        Uri.parse('${ApiConstants.commandes}/$id/fixer-prix'
+            '?prixPrestations=${_montantTotal.toStringAsFixed(0)}'
+            '&acteurId=${widget.prestataireId}'),
+        headers: headers,
       );
-      if (res.statusCode == 200) {
-        final updated = jsonDecode(res.body) as Map<String, dynamic>;
-        setState(() {
-          _cmd = updated;
-          _loading = false;
-          _montantTotal =
-              ((updated['montantTotal'] ?? updated['montant']) as num?)
-                      ?.toDouble() ??
-                  _montantTotal;
-        });
-        _showSnack('Statut mis à jour ✓');
-      } else {
-        setState(() => _loading = false);
-        _showSnack('Erreur ${res.statusCode}', isError: true);
-      }
-    } catch (_) {
-      setState(() => _loading = false);
-      _showSnack('Connexion impossible', isError: true);
-    }
+    } catch (_) {}
+  } else {
+    setState(() => _loading = true);
   }
+
+  // Appel unique /avancer — le backend navigue tout seul
+  final url = '${ApiConstants.commandes}/$id/avancer'
+      '?acteurId=${widget.prestataireId}';
+  debugPrint('=== PUT URL: $url');
+
+  try {
+    final res = await http.put(Uri.parse(url), headers: headers);
+    if (res.statusCode == 200) {
+      final updated = jsonDecode(res.body) as Map<String, dynamic>;
+      setState(() {
+        _cmd = updated;
+        _loading = false;
+        _montantTotal =
+            ((updated['montantTotal'] ?? updated['montant']) as num?)
+                    ?.toDouble() ??
+                _montantTotal;
+      });
+      _showSnack('Statut mis à jour ✓');
+    } else {
+      setState(() => _loading = false);
+      _showSnack('Erreur ${res.statusCode}', isError: true);
+    }
+  } catch (_) {
+    setState(() => _loading = false);
+    _showSnack('Connexion impossible', isError: true);
+  }
+}
+  // Future<void> _avancerStatut() async {
+  //   final next = _prochainStep;
+  //   if (next == null) return;
+
+  //   // Si on confirme (CREE → CONFIRMEE) : afficher le bilan d'abord
+  //   if (next['statut'] == 'CONFIRMEE') {
+  //     final ok = await _showBilanDialog();
+  //     if (!ok) return;
+  //   }
+
+  //   setState(() => _loading = true);
+  //   final token = await AuthStorage.getToken();
+  //   final id = _cmd['id'];
+
+  //   var url = '${ApiConstants.commandes}/$id/statut'
+  //       '?statut=${next['statut']}'
+  //       '&acteurId=${widget.prestataireId}';
+
+  //   if (next['etapeCourante'] != null) {
+  //     url += '&etapeCourante=${next['etapeCourante']}';
+  //   }
+  //   // Inclure le montant lors de la confirmation
+  //   if (next['statut'] == 'CONFIRMEE' && _montantTotal > 0) {
+  //     url += '&montantTotal=${_montantTotal.toStringAsFixed(0)}';
+  //   }
+
+  //   try {
+  //     debugPrint('=== PUT URL: $url');  // ← ajouter
+  //     final res = await http.put(
+  //       Uri.parse(url),
+  //       headers: {'Authorization': 'Bearer $token'},
+  //     );
+  //     if (res.statusCode == 200) {
+  //       final updated = jsonDecode(res.body) as Map<String, dynamic>;
+  //       setState(() {
+  //         _cmd = updated;
+  //         _loading = false;
+  //         _montantTotal =
+  //             ((updated['montantTotal'] ?? updated['montant']) as num?)
+  //                     ?.toDouble() ??
+  //                 _montantTotal;
+  //       });
+  //       _showSnack('Statut mis à jour ✓');
+  //     } else {
+  //       setState(() => _loading = false);
+  //       _showSnack('Erreur ${res.statusCode}', isError: true);
+  //     }
+  //   } catch (_) {
+  //     setState(() => _loading = false);
+  //     _showSnack('Connexion impossible', isError: true);
+  //   }
+  // }
 
   // ── Assigner un agent ─────────────────────────────────────────────────────
   Future<void> _assignerAgent(int agentId) async {
@@ -379,6 +489,11 @@ class _CommandeDetailScreenState extends State<CommandeDetailScreen> {
             // ── Infos client / commande ────────────────────────────────
             _buildInfoCard(),
             const SizedBox(height: 16),
+            // ✅ AJOUTER ICI — Services demandés
+            if (_getLignesCommande().isNotEmpty) ...[
+              _buildServicesCard(),
+              const SizedBox(height: 16),
+            ],
 
             // ── Champs personnalisés ───────────────────────────────────
             if (_getChampsCommande().isNotEmpty) ...[
@@ -634,6 +749,120 @@ class _CommandeDetailScreenState extends State<CommandeDetailScreen> {
       ),
     );
   }
+
+  // ── Lignes de commande (services demandés) ─────────────────────────────────
+  List<Map<String, dynamic>> _getLignesCommande() {
+  final raw = _cmd['lignes'];  //  'lignesCommande' -> 'lignes'
+  if (raw == null) return [];
+  if (raw is List) return raw.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  
+  
+    if (raw is String && raw.isNotEmpty) {
+      try {
+        return (jsonDecode(raw) as List)
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .toList();
+      } catch (_) { return []; }
+    }
+    return [];
+  }
+
+  Widget _buildServicesCard() {
+    final lignes = _getLignesCommande();
+    final fraisCollecte  = (_cmd['prixCourseCollecte']  as num?)?.toDouble() ?? 0;
+    final fraisLivraison = (_cmd['prixCourseLivraison'] as num?)?.toDouble() ?? 0;
+
+    double sousTotal = 0;
+
+    return _card(
+      title: 'Services demandés',
+      icon: Icons.shopping_bag_outlined,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // ── Lignes services ──
+          ...lignes.map((l) {
+            final nom  = l['typePrestation'] as String? ?? '-';
+            final qte   = (l['quantite']    as num?)?.toDouble() ?? 0;
+            final unite = l['unite']        as String? ?? '';
+            final prix = (l['montantLigne']  as num?)?.toDouble() ?? 0;
+            sousTotal  += prix;
+            final label = unite.isNotEmpty
+                ? '$nom × ${qte % 1 == 0 ? qte.toInt() : qte} $unite'
+                : nom;
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(children: [
+                Expanded(child: Text(label,
+                    style: GoogleFonts.poppins(
+                        fontSize: 13, color: AppColors.textPrimary))),
+                Text(_fmt(prix),
+                    style: GoogleFonts.poppins(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary)),
+              ]),
+            );
+          }),
+
+          // ── Frais (si présents) ──
+          if (fraisCollecte > 0)
+            _feeRow('Frais collecte', fraisCollecte),
+          if (fraisLivraison > 0)
+            _feeRow('Frais livraison', fraisLivraison),
+
+          // ── Total estimé ──
+          const Divider(height: 20, color: Color(0xFFE5E7EB)),
+          Row(children: [
+            Expanded(child: Text('Total estimé',
+                style: GoogleFonts.poppins(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary))),
+            Text(_fmt(sousTotal + fraisCollecte + fraisLivraison),
+                style: GoogleFonts.poppins(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.green)),
+          ]),
+
+          // ── Note pour le prestataire (statut CREE) ──
+          if ((_cmd['statut'] as String?) == 'CREE') ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: AppColors.amber.withOpacity(0.08),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: AppColors.amber.withOpacity(0.3)),
+              ),
+              child: Text(
+                '💡 Pesez et vérifiez l\'état réel — vous pouvez ajuster le montant lors du bilan.',
+                style: GoogleFonts.poppins(
+                    fontSize: 11,
+                    color: AppColors.amber,
+                    height: 1.4),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _feeRow(String label, double montant) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Row(children: [
+      Expanded(child: Text(label,
+          style: GoogleFonts.poppins(
+              fontSize: 12, color: AppColors.textSecond))),
+      Text(_fmt(montant),
+          style: GoogleFonts.poppins(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: AppColors.amber)),
+    ]),
+  );
 
   // ── Section agents ─────────────────────────────────────────────────────────
   Widget _buildAgentsCard() {

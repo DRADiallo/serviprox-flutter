@@ -87,7 +87,7 @@ Future<void> _firebaseMessagingBackgroundHandler(
 }
 
 // Notifier global — incrémenté à chaque notif FCM commande
-final ValueNotifier<int> commandeRefreshTrigger = ValueNotifier(0);
+//final ValueNotifier<int> commandeRefreshTrigger = ValueNotifier(0);
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
