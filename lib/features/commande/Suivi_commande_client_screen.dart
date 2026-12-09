@@ -131,39 +131,49 @@ class _SuiviCommandeClientScreenState
   }
 
   // ── Payer la commande ─────────────────────────────────────────────────────
+   
   Future<void> _payerCommande() async {
-  final montant = _getMontant();
-  if (montant <= 0) { _showSnack('Montant non disponible', isError: true); return; }
-
-  final result = await PaiementBottomSheet.show(
-    context, montant: montant, commandeId: _cmd['id'] as int,
-  );
-  if (result == null) return;
-
-  setState(() => _paying = true);
-  final token = await AuthStorage.getToken();
-  final id = _cmd['id'];
-
-  try {
-    final res = await http.post(
-      Uri.parse('${ApiConstants.baseUrl}/api/paiement/commande/$id'
-          '?montant=${montant.toStringAsFixed(0)}'
-          '&modePaiement=${result['operateur']}'
-          '&reference=${result['transactionId']}'),
-      headers: {'Authorization': 'Bearer $token'},
-    );
-    if (res.statusCode == 200) {
-      await _refresh(); // commande est maintenant CLOTUREE
-      _showSnack('Paiement effectué ✓ Commande clôturée');
-    } else {
-      setState(() => _paying = false);
-      _showSnack('Erreur ${res.statusCode}', isError: true);
+    final montant = _getMontant();
+    if (montant <= 0) {
+      _showSnack('Montant non disponible', isError: true);
+      return;
     }
-  } catch (_) {
-    setState(() => _paying = false);
-    _showSnack('Connexion impossible', isError: true);
+
+    final result = await PaiementBottomSheet.show(
+      context,
+      montant: montant,
+      commandeId: _cmd['id'] as int,
+    );
+    if (result == null) return; // annulé
+
+    setState(() => _paying = true);
+    final token = await AuthStorage.getToken();
+    final id = _cmd['id'];
+
+    // Le bottom sheet ne renvoie PAS le montant : on envoie celui de la commande
+    final uri = Uri.parse('${ApiConstants.baseUrl}/paiement/commande/$id')
+        .replace(queryParameters: {
+      'montant': montant.toStringAsFixed(0),
+      'modePaiement': result['operateur']!,
+      'reference': result['transactionId']!,
+    });
+
+    try {
+      final res = await http.post(uri,
+          headers: {'Authorization': 'Bearer $token'});
+      if (res.statusCode == 200 || res.statusCode == 201) {
+        await _refresh(); // recharge la commande → CLOTUREE + trace du paiement
+        if (mounted) setState(() => _paying = false);
+        _showSnack('Paiement enregistré ✓ Commande clôturée');
+      } else {
+        setState(() => _paying = false);
+        _showSnack('Erreur ${res.statusCode}', isError: true);
+      }
+    } catch (_) {
+      if (mounted) setState(() => _paying = false);
+      _showSnack('Connexion impossible', isError: true);
+    }
   }
-}
   // Future<void> _payerCommande() async {
   //   final montant = _getMontant();
   //   if (montant <= 0) {
