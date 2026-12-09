@@ -509,9 +509,26 @@ class _CommandeDetailScreenState extends State<CommandeDetailScreen> {
 
             // ── Message attente paiement ───────────────────────────────
             if (statut == 'ATTENTE_PAIEMENT') ...[
-              _buildAttenteCard(),
-              const SizedBox(height: 16),
+            if (_cmd['acceptePaiementEnLigne'] == true) ...[
+                _buildAttenteCard(),
+            ] else ...[
+              // ── Mode espèces : prestataire confirme la réception cash ──
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: _loading ? null : _confirmerEspeces,
+                  icon: const Icon(Icons.check_circle_outline, color: Colors.white),
+                  label: const Text('✓ Espèces reçues',
+                      style: TextStyle(fontWeight: FontWeight.w700, color: Colors.white, fontSize: 14)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF27500A),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                ),
+              ),
             ],
+          ],
 
             // ── Bouton action ──────────────────────────────────────────
             if (canAdvance) _buildActionButton(),
@@ -520,6 +537,48 @@ class _CommandeDetailScreenState extends State<CommandeDetailScreen> {
         ),
       ),
     );
+  }
+
+    Future<void> _confirmerEspeces() async {
+    setState(() => _loading = true);
+    final id = _cmd['id'];
+    final token = await AuthStorage.getToken();
+    try {
+      // 1) Enregistrer le paiement espèces
+      final r1 = await http.post(
+        Uri.parse('${ApiConstants.baseUrl}/paiement/commande/$id'
+            '?montant=${_montantTotal.toStringAsFixed(0)}'
+            '&modePaiement=ESPECES'),
+        headers: {'Authorization': 'Bearer $token'},
+      );
+      if (r1.statusCode != 200) {
+        setState(() => _loading = false);
+        _showSnack('Erreur ${r1.statusCode}', isError: true);
+        return;
+      }
+
+      // 2) Confirmer la réception → la commande passe à CLOTUREE
+      final paiementId = (jsonDecode(r1.body)['id'] as num).toInt();
+      final r2 = await http.put(
+        Uri.parse('${ApiConstants.baseUrl}/paiement/$paiementId/confirmer-prestataire'),
+        headers: {'Authorization': 'Bearer $token'},
+      );
+      if (r2.statusCode != 200) {
+        setState(() => _loading = false);
+        _showSnack('Confirmation échouée (${r2.statusCode})', isError: true);
+        return;
+      }
+
+      // ✅ Mise à jour locale directe — même pattern que _assignerAgent()
+      setState(() {
+        _cmd = Map<String, dynamic>.from(_cmd)..['statut'] = 'CLOTUREE';
+        _loading = false;
+      });
+      _showSnack('Espèces confirmées ✓ Commande clôturée');
+    } catch (_) {
+      setState(() => _loading = false);
+      _showSnack('Connexion impossible', isError: true);
+    }
   }
 
   // ── Carte progression ──────────────────────────────────────────────────────

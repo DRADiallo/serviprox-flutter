@@ -132,51 +132,84 @@ class _SuiviCommandeClientScreenState
 
   // ── Payer la commande ─────────────────────────────────────────────────────
   Future<void> _payerCommande() async {
-    final montant = _getMontant();
-    if (montant <= 0) {
-      _showSnack('Montant non disponible', isError: true);
-      return;
-    }
+  final montant = _getMontant();
+  if (montant <= 0) { _showSnack('Montant non disponible', isError: true); return; }
 
-    final result = await PaiementBottomSheet.show(
-      context,
-      montant: montant,
-      commandeId: _cmd['id'] as int,
+  final result = await PaiementBottomSheet.show(
+    context, montant: montant, commandeId: _cmd['id'] as int,
+  );
+  if (result == null) return;
+
+  setState(() => _paying = true);
+  final token = await AuthStorage.getToken();
+  final id = _cmd['id'];
+
+  try {
+    final res = await http.post(
+      Uri.parse('${ApiConstants.baseUrl}/api/paiement/commande/$id'
+          '?montant=${montant.toStringAsFixed(0)}'
+          '&modePaiement=${result['operateur']}'
+          '&reference=${result['transactionId']}'),
+      headers: {'Authorization': 'Bearer $token'},
     );
-    if (result == null) return; // annulé
-
-    setState(() => _paying = true);
-    final token = await AuthStorage.getToken();
-    final userId = await AuthStorage.getUserId();
-    final id = _cmd['id'];
-
-    // Enregistrer le paiement → CLOTUREE
-    final url = '${ApiConstants.commandes}/$id/statut'
-        '?statut=CLOTUREE'
-        '&acteurId=$userId'
-        '&operateurPaiement=${result['operateur']}'
-        '&transactionId=${result['transactionId']}'
-        '&montantPaye=${montant.toStringAsFixed(0)}'
-        '&telephonePaiement=${result['telephone']}';
-
-    try {
-      final res = await http.put(
-        Uri.parse(url),
-        headers: {'Authorization': 'Bearer $token'},
-      );
-      if (res.statusCode == 200) {
-        final updated = jsonDecode(res.body) as Map<String, dynamic>;
-        setState(() { _cmd = updated; _paying = false; });
-        _showSnack('Paiement enregistré ✓ Commande clôturée');
-      } else {
-        setState(() => _paying = false);
-        _showSnack('Erreur ${res.statusCode}', isError: true);
-      }
-    } catch (_) {
+    if (res.statusCode == 200) {
+      await _refresh(); // commande est maintenant CLOTUREE
+      _showSnack('Paiement effectué ✓ Commande clôturée');
+    } else {
       setState(() => _paying = false);
-      _showSnack('Connexion impossible', isError: true);
+      _showSnack('Erreur ${res.statusCode}', isError: true);
     }
+  } catch (_) {
+    setState(() => _paying = false);
+    _showSnack('Connexion impossible', isError: true);
   }
+}
+  // Future<void> _payerCommande() async {
+  //   final montant = _getMontant();
+  //   if (montant <= 0) {
+  //     _showSnack('Montant non disponible', isError: true);
+  //     return;
+  //   }
+
+  //   final result = await PaiementBottomSheet.show(
+  //     context,
+  //     montant: montant,
+  //     commandeId: _cmd['id'] as int,
+  //   );
+  //   if (result == null) return; // annulé
+
+  //   setState(() => _paying = true);
+  //   final token = await AuthStorage.getToken();
+  //   final userId = await AuthStorage.getUserId();
+  //   final id = _cmd['id'];
+
+  //   // Enregistrer le paiement → CLOTUREE
+  //   final url = '${ApiConstants.commandes}/$id/statut'
+  //       '?statut=CLOTUREE'
+  //       '&acteurId=$userId'
+  //       '&operateurPaiement=${result['operateur']}'
+  //       '&transactionId=${result['transactionId']}'
+  //       '&montantPaye=${montant.toStringAsFixed(0)}'
+  //       '&telephonePaiement=${result['telephone']}';
+
+  //   try {
+  //     final res = await http.put(
+  //       Uri.parse(url),
+  //       headers: {'Authorization': 'Bearer $token'},
+  //     );
+  //     if (res.statusCode == 200) {
+  //       final updated = jsonDecode(res.body) as Map<String, dynamic>;
+  //       setState(() { _cmd = updated; _paying = false; });
+  //       _showSnack('Paiement enregistré ✓ Commande clôturée');
+  //     } else {
+  //       setState(() => _paying = false);
+  //       _showSnack('Erreur ${res.statusCode}', isError: true);
+  //     }
+  //   } catch (_) {
+  //     setState(() => _paying = false);
+  //     _showSnack('Connexion impossible', isError: true);
+  //   }
+  // }
 
   // ── Signaler un litige ────────────────────────────────────────────────────
   Future<void> _signalerLitige() async {
@@ -601,12 +634,15 @@ class _SuiviCommandeClientScreenState
   }
 
   // ── Carte paiement (ATTENTE_PAIEMENT) ─────────────────────────────────────
+    // ── Carte paiement (ATTENTE_PAIEMENT) ─────────────────────────────────────
   Widget _buildPaiementCard(double montant) {
     final fraisLivraison =
         ((_cmd['fraisLivraison'] ?? _cmd['frais_livraison']) as num?)
                 ?.toDouble() ??
             0.0;
     final total = montant + fraisLivraison;
+    // Mode paiement figé à la création de la commande (config du prestataire)
+    final enLigne = _cmd['acceptePaiementEnLigne'] == true;
 
     return Container(
       decoration: BoxDecoration(
@@ -631,7 +667,9 @@ class _SuiviCommandeClientScreenState
         ]),
         const SizedBox(height: 8),
         Text(
-          'Votre prestation est terminée.\nPayez pour clôturer la commande.',
+          enLigne
+              ? 'Votre prestation est terminée.\nPayez pour clôturer la commande.'
+              : 'Votre prestation est terminée.\nRéglez en espèces auprès du prestataire.',
           style: GoogleFonts.poppins(
               fontSize: 12, color: AppColors.textSecond, height: 1.5),
         ),
@@ -657,33 +695,49 @@ class _SuiviCommandeClientScreenState
         ),
         const SizedBox(height: 14),
 
-        // Bouton payer
-        SizedBox(
-          width: double.infinity,
-          child: ElevatedButton.icon(
-            onPressed: _paying ? null : _payerCommande,
-            icon: _paying
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                        color: Colors.white, strokeWidth: 2))
-                : const Icon(Icons.lock_rounded,
-                    color: Colors.white, size: 18),
-            label: Text('Payer maintenant',
-                style: GoogleFonts.poppins(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white)),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10)),
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              elevation: 0,
+        // En ligne : bouton payer / Espèces : simple information
+        if (enLigne)
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: _paying ? null : _payerCommande,
+              icon: _paying
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                          color: Colors.white, strokeWidth: 2))
+                  : const Icon(Icons.lock_rounded,
+                      color: Colors.white, size: 18),
+              label: Text('Payer maintenant',
+                  style: GoogleFonts.poppins(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10)),
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                elevation: 0,
+              ),
+            ),
+          )
+        else
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.white.withOpacity(0.7),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text(
+              '💵 Le prestataire confirmera la réception des espèces.',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.poppins(
+                  fontSize: 12, color: AppColors.textSecond, height: 1.4),
             ),
           ),
-        ),
       ]),
     );
   }
