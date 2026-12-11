@@ -31,12 +31,12 @@ class _ClientCommandesScreenState
 
   // ── Couche 1 uniquement : statuts universels définis par le système ──
   // Couche 2 = libre, définie par le prestataire → on ne la connaît PAS
-  static const Set<String> _statutsUniversels = {
-    'CREE', 'CONFIRMEE', 'TRAITEMENT_TERMINE',
+   static const Set<String> _statutsUniversels = {
+    'CREE', 'CONFIRMEE', 'EN_COURS', 'ATTENTE_PAIEMENT',
     'CLOTUREE', 'ANNULEE', 'LITIGE',
   };
 
-  // ── Filtres dynamiques ─────────────────────────────────────────
+  // ── Filtres dynamiques
   // Couche 1 dans un ordre fixe + Couche 2 dans l'ordre de etapesEffectives
   // Si le prestataire invente "EN_DEPOSE" ou "BILAN_INITIAL",
   // ça marche sans toucher une seule ligne Flutter
@@ -71,7 +71,7 @@ class _ClientCommandesScreenState
     ];
 
     // ① Couche 1 début (fixes)
-    for (final s in ['CREE', 'CONFIRMEE']) {
+    for (final s in ['CREE', 'CONFIRMEE', 'EN_COURS']) {
       if (statutsPresents.contains(s)) {
         filtres.add({'key': s, 'label': _statutLabel(s)});
       }
@@ -85,7 +85,7 @@ class _ClientCommandesScreenState
     }
 
     // ③ Couche 1 fin (fixes)
-    for (final s in ['TRAITEMENT_TERMINE', 'CLOTUREE', 'ANNULEE', 'LITIGE']) {
+    for (final s in ['ATTENTE_PAIEMENT', 'CLOTUREE', 'ANNULEE', 'LITIGE']) {
       if (statutsPresents.contains(s)) {
         filtres.add({'key': s, 'label': _statutLabel(s)});
       }
@@ -98,11 +98,12 @@ class _ClientCommandesScreenState
   // Ex : "EN_DEPOSE_ATELIER" → "En depose atelier" (aucun hardcode nécessaire)
   String _statutLabel(String s) {
     switch (s) {
-      // ── Couche 1 universels ───────────────────────
+      // ── Couche 1 universels ─
       case 'CREE':              return 'En attente';
       case 'CONFIRMEE':         return 'Confirmées';
-      case 'TRAITEMENT_TERMINE': return '💳 À payer';
-      case 'CLOTUREE':          return '✅ Clôturées';
+      case 'EN_COURS':          return ' En cours';
+      case 'ATTENTE_PAIEMENT':  return '💳 À payer';
+      case 'CLOTUREE':          return ' Clôturées';
       case 'ANNULEE':           return 'Annulées';
       case 'LITIGE':            return '⚠️ Litiges';
       // ── Couche 2 : formatage automatique ─────────
@@ -210,7 +211,7 @@ VoidCallback? _fcmListener;
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                "✅ Réception confirmée ! "
+                " Réception confirmée ! "
                 "Merci pour votre confiance.",
                 style: GoogleFonts.poppins(
                   fontSize: 12)),
@@ -1128,28 +1129,9 @@ VoidCallback? _fcmListener;
       
 
     // ← NOUVEAU : Client doit payer !
-      case 'TRAITEMENT_TERMINE':
-        return SizedBox(
-          width: double.infinity,
-          child: ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(
-                vertical: 12),
-            ),
-            onPressed: () => _showPaiementDialog(
-              id,
-              (cmd['montantTotal'] ?? 0).toInt()),
-            icon: const Icon(
-              Icons.payment_outlined, size: 18),
-            label: Text(
-              " Effectuer le paiement",
-              style: GoogleFonts.poppins(
-                fontSize: 13,
-                fontWeight: FontWeight.w600)),
-          ),
-        );
+    // ← Client doit payer (statut Couche 1 universel)
+      case 'ATTENTE_PAIEMENT':
+        return _buildPaiementAction(cmd);
 
       // ← Attente confirmation prestataire
 
@@ -1562,6 +1544,35 @@ VoidCallback? _fcmListener;
     }
   }
 
+    Widget _buildPaiementAction(Map<String, dynamic> cmd) {
+    final montant = (cmd['montantTotal'] as num?)?.toInt() ?? 0;
+    final montantTxt = montant
+        .toString()
+        .replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ' ');
+
+    return SizedBox(
+      width: double.infinity,
+      child: ElevatedButton.icon(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: Colors.orange,
+          foregroundColor: Colors.white,
+          padding: const EdgeInsets.symmetric(vertical: 12),
+        ),
+        onPressed: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) =>
+                ClientDetailCommandeScreen(commandeId: cmd['id'] as int),
+          ),
+        ).then((_) => _loadCommandes(silent: true)),
+        icon: const Icon(Icons.payment_outlined, size: 18),
+        label: Text("Payer $montantTxt FCFA",
+            style: GoogleFonts.poppins(
+                fontSize: 13, fontWeight: FontWeight.w600)),
+      ),
+    );
+  }
+
   // ← Helper ligne prix
   Widget _prixRow(String label, int montant) {
     return Padding(
@@ -1668,32 +1679,39 @@ VoidCallback? _fcmListener;
             .withValues(alpha: 0.3),
         };
 
-       case 'EN_VERIFICATION':
-        return {
-          'label': 'Vérification',
-          'color': AppColors.amber,
-          'bgColor': AppColors.amberLight,
-          'borderColor': AppColors.amber
-            .withValues(alpha: 0.3),
-        };  
+      //  case 'EN_VERIFICATION':
+      //   return {
+      //     'label': 'Vérification',
+      //     'color': AppColors.amber,
+      //     'bgColor': AppColors.amberLight,
+      //     'borderColor': AppColors.amber
+      //       .withValues(alpha: 0.3),
+      //   };  
 
-      case 'EN_TRAITEMENT':
+      // case 'EN_TRAITEMENT':
+      //   return {
+      //     'label': 'En cours',
+      //     'color': AppColors.amber,
+      //     'bgColor': AppColors.amberLight,
+      //     'borderColor': AppColors.amber
+      //       .withValues(alpha: 0.3),
+      //   };
+
+
+      case 'EN_COURS':
         return {
-          'label': 'En cours',
+          'label': ' En cours',
           'color': AppColors.amber,
           'bgColor': AppColors.amberLight,
-          'borderColor': AppColors.amber
-            .withValues(alpha: 0.3),
+          'borderColor': AppColors.amber.withValues(alpha: 0.3),
         };
 
-
-      case 'TRAITEMENT_TERMINE':
+      case 'ATTENTE_PAIEMENT':
         return {
-          'label': ' À payer',
+          'label': '💳 À payer',
           'color': AppColors.primary,
           'bgColor': AppColors.primaryLight,
-          'borderColor': AppColors.primary
-            .withValues(alpha: 0.3),
+          'borderColor': AppColors.primary.withValues(alpha: 0.3),
         };
       
       case 'EN_LIVRAISON':
@@ -1704,14 +1722,14 @@ VoidCallback? _fcmListener;
           'borderColor': AppColors.primary
             .withValues(alpha: 0.3),
         };
-      case 'VERIFICATION_FINALE':
-        return {
-          'label': '🔍 Vérifier',
-          'color': AppColors.purple,
-          'bgColor': AppColors.purpleLight,
-          'borderColor': AppColors.purple
-            .withValues(alpha: 0.3),
-        };
+      // case 'VERIFICATION_FINALE':
+      //   return {
+      //     'label': '🔍 Vérifier',
+      //     'color': AppColors.purple,
+      //     'bgColor': AppColors.purpleLight,
+      //     'borderColor': AppColors.purple
+      //       .withValues(alpha: 0.3),
+      //   };
 
       case 'CLOTUREE':
         return {

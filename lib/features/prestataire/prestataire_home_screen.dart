@@ -25,6 +25,7 @@ import 'prestataire_agents_screen.dart';
 import 'prestataire_statistiques_screen.dart';
 import 'parametres_screen.dart';
 import 'ConfigurerServiceScreen.dart';
+import 'vitrine_service_screen.dart';
 
 class PrestataireHomeScreen extends StatefulWidget {
   const PrestataireHomeScreen({super.key});
@@ -532,6 +533,17 @@ class _PrestataireHomeScreenState
                     );
                     // Recharger après retour config
                     _loadData();
+                  },
+                ),
+                _drawerItem(
+                  icon: Icons.storefront_rounded,
+                  label: 'Présentation de mon service ',
+                  onTap: () {
+                    Navigator.pop(context);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const VitrineServiceScreen()),
+                    );
                   },
                 ),
                 _drawerItem(

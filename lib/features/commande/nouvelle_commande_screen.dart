@@ -17,6 +17,7 @@ import 'package:http/http.dart' as http;
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/api_constants.dart';
 import '../../core/services/auth_storage.dart';
+import '../../core/widgets/contenu_declare.dart';
 
 class NouvelleCommandeScreen extends StatefulWidget {
   final Map<String, dynamic> prestataire;
@@ -35,6 +36,8 @@ class _NouvelleCommandeScreenState extends State<NouvelleCommandeScreen> {
   final _adresseController = TextEditingController();
   bool _isSubmitting = false;
   final _formKey = GlobalKey<FormState>();
+
+  List<ArticleDeclare> _contenu = [];
 
   // ── Accesseurs ───────────────────────────────────────────
   Map<String, dynamic> get _p => widget.prestataire;
@@ -233,6 +236,10 @@ class _NouvelleCommandeScreenState extends State<NouvelleCommandeScreen> {
         body['adresseCollecte'] = _adresseController.text.trim();
       }
 
+      // new pour la liste d elements dune commande
+      final contenuTxt = ContenuDeclare.format(_contenu);
+      if (contenuTxt.isNotEmpty) body['descriptionColis'] = contenuTxt;
+
       final uri = Uri.parse(
           '${ApiConstants.commandes}/client/$userId');
       final res = await http.post(
@@ -415,6 +422,10 @@ class _NouvelleCommandeScreenState extends State<NouvelleCommandeScreen> {
                 secondChild: const SizedBox.shrink(),
               ),
 
+              //const SizedBox(height: 24),
+
+              //New pour la liste d elements d une commande 
+              ContenuDeclareEditor(onChanged: (l) => _contenu = l),
               const SizedBox(height: 24),
 
               // ── Récapitulatif total ───────────────────

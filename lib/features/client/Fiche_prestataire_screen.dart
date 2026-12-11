@@ -280,15 +280,15 @@ class _FichePrestataireScreenState
                       padding: const EdgeInsets.symmetric(
                           horizontal: 9, vertical: 3),
                       decoration: BoxDecoration(
-                        color: _disponible
+                        color: (_p['ouvert'] as bool? ?? _disponible)
                             ? Colors.white.withValues(alpha: 0.25)
                             : AppColors.red.withValues(alpha: 0.4),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
-                        _disponible
-                            ? 'Ouvert · Ferme à 20h'
-                            : 'Fermé',
+                        _str('pastille').isNotEmpty
+                            ? _str('pastille')
+                            : (_disponible ? 'Ouvert' : 'Fermé'),
                         style: GoogleFonts.poppins(
                           fontSize: 10,
                           fontWeight: FontWeight.w600,
@@ -481,7 +481,10 @@ class _FichePrestataireScreenState
                       ? _str('adresse')
                       : '${_str('zoneCouverture')} · Sénégal'),
               const Divider(height: 1, color: AppColors.border),
-              _infoRow(Icons.access_time_outlined, 'Lun–Sam : 7h00 – 20h00'),
+              _infoRow(Icons.access_time_outlined,
+                  _str('horairesResume').isNotEmpty
+                      ? _str('horairesResume')
+                      : 'Horaires non renseignés'),
               const Divider(height: 1, color: AppColors.border),
               _infoRow(Icons.phone_outlined,
                   _str('telephone').isNotEmpty

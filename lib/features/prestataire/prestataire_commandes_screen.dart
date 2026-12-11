@@ -272,25 +272,50 @@ class _PrestataireCommandesScreenState
   }
 
   // ── Confirmer paiement reçu (ATTENTE_PAIEMENT → CLOTUREE) ───────────────
+    // Aucun paiement enregistré → le client règle en espèces : on l'enregistre.
+  // Paiement déjà enregistré  → on le confirme simplement.
   Future<void> _confirmerPaiementRecu(Map<String, dynamic> cmd) async {
     final commandeId = cmd['id'];
     final token = await AuthStorage.getToken();
+    final headers = {'Authorization': 'Bearer $token'};
     try {
-      // 1. Récupérer le paiement
-      final pRes = await http.get(
-        Uri.parse('${ApiConstants.baseUrl}/paiement/commande/$commandeId'),
-        headers: {'Authorization': 'Bearer $token'},
-      );
-      if (pRes.statusCode != 200) {
+      int? paiementId;
+
+      if (cmd['operateurPaiement'] == null) {
+        final montant = ((cmd['montantTotal'] as num?) ?? 0).toStringAsFixed(0);
+        final cRes = await http.post(
+          Uri.parse('${ApiConstants.baseUrl}/paiement/commande/$commandeId'
+              '?montant=$montant&modePaiement=ESPECES'),
+          headers: headers,
+        );
+        if (cRes.statusCode != 200) {
+          _showSnack('Erreur ${cRes.statusCode}', isError: true);
+          return;
+        }
+        paiementId =
+            ((jsonDecode(cRes.body) as Map<String, dynamic>)['id'] as num?)?.toInt();
+      } else {
+        final pRes = await http.get(
+          Uri.parse('${ApiConstants.baseUrl}/paiement/commande/$commandeId'),
+          headers: headers,
+        );
+        if (pRes.statusCode != 200) {
+          _showSnack('Paiement introuvable', isError: true);
+          return;
+        }
+        paiementId =
+            ((jsonDecode(pRes.body) as Map<String, dynamic>)['id'] as num?)?.toInt();
+      }
+
+      if (paiementId == null) {
         _showSnack('Paiement introuvable', isError: true);
         return;
       }
-      final paiementId = (jsonDecode(pRes.body) as Map<String, dynamic>)['id'];
 
-      // 2. Confirmer côté prestataire → backend passe commande CLOTUREE
+      // Confirmer côté prestataire → le backend passe la commande en CLOTUREE
       final res = await http.put(
         Uri.parse('${ApiConstants.baseUrl}/paiement/$paiementId/confirmer-prestataire'),
-        headers: {'Authorization': 'Bearer $token'},
+        headers: headers,
       );
       if (res.statusCode == 200) {
         await _loadCommandes();
@@ -360,7 +385,7 @@ class _PrestataireCommandesScreenState
   String _labelBouton(Map<String, dynamic> cmd) {
     final statut = cmd['statut'] as String? ?? 'CREE';
     switch (statut) {
-      case 'CREE': return '✅ Confirmer';
+      case 'CREE': return ' Confirmer';
       case 'CONFIRMEE': return ' Démarrer';
       case 'ATTENTE_PAIEMENT': return '💳 Confirmer paiement reçu';
       case 'EN_COURS':

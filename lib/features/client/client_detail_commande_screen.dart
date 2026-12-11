@@ -10,18 +10,19 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
+import 'package:memoireserviprox/core/widgets/contenu_declare.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/api_constants.dart';
 import '../../core/services/auth_storage.dart';
 import '../commande/paiement_bottom_sheet.dart';
 
-// ── Fallback si etapesEffectives absent ──────────────────────────────────────
+// ── Fallback si etapesEffectives absent ──
 const List<String> _etapesFallback = [
   'CREE', 'CONFIRMEE', 'ATTENTE_PAIEMENT', 'CLOTUREE',
 ];
 
-// ── Labels Couche 1 uniquement — Couche 2 formatée par _labelEtape() ─────────
+// ── Labels Couche 1 uniquement — Couche 2 formatée par _labelEtape() 
 const Map<String, String> _labelsEtapes = {
   'CREE':             'Créée',
   'CONFIRMEE':        'Confirmée',
@@ -30,6 +31,14 @@ const Map<String, String> _labelsEtapes = {
   'CLOTUREE':         'Clôturée',
   'ANNULEE':          'Annulée',
   'LITIGE':           'Litige',
+};
+
+// ── Modes de paiement (valeurs de l'enum backend ModePaiement) ─
+const Map<String, String> _labelsPaiement = {
+  'ESPECES':      'Espèces',
+  'WAVE':         'Wave',
+  'ORANGE_MONEY': 'Orange Money',
+  'YAS':          'Yas',
 };
 
 class ClientDetailCommandeScreen extends StatefulWidget {
@@ -50,6 +59,8 @@ class _ClientDetailCommandeScreenState
 
   Map<String, dynamic> _cmd = {};
   bool _loading = true;
+
+  bool _especesChoisi = false;   // le client a choisi « espèces »
 
   @override
   void initState() {
@@ -198,6 +209,7 @@ class _ClientDetailCommandeScreenState
               ],
               _buildDetailCard(),
               const SizedBox(height: 14),
+              ContenuDeclareCard(texte: _cmd['descriptionColis']?.toString()),   // ← AJOUTE ICI
               _buildActionZone(),
               const SizedBox(height: 20),
             ],
@@ -421,6 +433,7 @@ class _ClientDetailCommandeScreenState
           ]),
           const SizedBox(height: 8),
         ],
+        _buildJustificationBilan(),   // ← NOUVEAU : explique l'ajustement du prix
         const Divider(height: 16, color: AppColors.border),
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
           Text("Total", style: GoogleFonts.poppins(
@@ -444,8 +457,10 @@ class _ClientDetailCommandeScreenState
     );
   }
 
-  // ── Zone d'action ──────────────────────────────────────────────────────────
-  // ✅ Couche 1 uniquement — ZERO noms Couche 2 hardcodés
+  
+
+  // ── Zone d'action ───
+  //  Couche 1 uniquement — ZERO noms Couche 2 hardcodés
   Widget _buildActionZone() {
     final id      = _cmd['id']            as int?    ?? 0;
     final montant = (_cmd['montantTotal'] as num?)?.toInt() ?? 0;
@@ -491,16 +506,24 @@ class _ClientDetailCommandeScreenState
             : 'En cours';
         return _infoBox(const Color(0xFFFFF3E0), const Color(0xFFF97316),
             Icons.settings_outlined,
-            "⚙️ Étape en cours : $labelEtape");
+            " Étape en cours : $labelEtape");
 
-      // ── ATTENTE_PAIEMENT : le client doit payer ────────────────────────
+      // ── ATTENTE_PAIEMENT : le client doit payer 
       case 'ATTENTE_PAIEMENT':
-        return _buildPaiementButton(id, montant);
+        return _buildChoixPaiement(id, montant);
 
       case 'CLOTUREE':
-        return _infoBox(AppColors.greenLight, AppColors.green,
-            Icons.check_circle,
-            "Commande clôturée ✅ Merci de votre confiance !");
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _infoBox(AppColors.greenLight, AppColors.green, Icons.check_circle,
+                "Commande clôturée ✅ Merci de votre confiance !"),
+            if (_cmd['operateurPaiement'] != null) ...[
+              const SizedBox(height: 8),
+              _buildRecuPaiement(),
+            ],
+          ],
+        );
 
       case 'ANNULEE':
         return _infoBox(const Color(0xFFFCEBEB), Colors.red,
@@ -518,7 +541,7 @@ class _ClientDetailCommandeScreenState
     }
   }
 
-  // ── 💳 Bouton payer (ATTENTE_PAIEMENT) ─────────────────────────────────────
+  // ── 💳 Bouton payer (ATTENTE_PAIEMENT) ──
   Widget _buildPaiementButton(int id, int montant) {
     return Column(children: [
       _infoBox(const Color(0xFFFFF8F0), Colors.orange,
@@ -546,6 +569,134 @@ class _ClientDetailCommandeScreenState
     ]);
   }
 
+     // ── ATTENTE_PAIEMENT : le CLIENT choisit son mode de paiement ──────────────
+  //  • En ligne (Wave / Orange Money / Yas) → PaiementBottomSheet → clôture immédiate
+  //  • Espèces → il remet l'argent au prestataire, qui confirme la réception
+  Widget _buildChoixPaiement(int id, int montant) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _infoBox(
+          const Color(0xFFFFF8F0), Colors.orange, Icons.payment_rounded,
+          "💳 Prestation terminée ! Choisissez votre mode de paiement "
+          "pour clôturer la commande."),
+        const SizedBox(height: 10),
+
+        // Option 1 — en ligne
+        ElevatedButton.icon(
+          style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.orange,
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(vertical: 13)),
+          onPressed: () => _showPaiementSheet(id, montant),
+          icon: const Icon(Icons.smartphone_rounded, size: 18),
+          label: Text("Payer en ligne · ${_fmt(montant)} FCFA",
+              style: GoogleFonts.poppins(
+                  fontSize: 13, fontWeight: FontWeight.w600)),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 4, bottom: 10),
+          child: Text("Wave · Orange Money · Mixx by Yas",
+              textAlign: TextAlign.center,
+              style: GoogleFonts.poppins(
+                  fontSize: 10, color: AppColors.textMuted)),
+        ),
+
+        // Option 2 — espèces
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.primary,
+              side: const BorderSide(color: AppColors.primary),
+              padding: const EdgeInsets.symmetric(vertical: 13)),
+          onPressed: () => setState(() => _especesChoisi = !_especesChoisi),
+          icon: const Icon(Icons.payments_outlined, size: 18),
+          label: Text("Payer en espèces",
+              style: GoogleFonts.poppins(
+                  fontSize: 13, fontWeight: FontWeight.w600)),
+        ),
+        if (_especesChoisi) ...[
+          const SizedBox(height: 8),
+          _infoBox(
+            AppColors.amberLight, AppColors.amber, Icons.hourglass_top_rounded,
+            "💵 Remettez ${_fmt(montant)} FCFA en espèces au prestataire. "
+            "Votre commande sera clôturée dès qu'il aura confirmé la réception."),
+        ],
+      ],
+    );
+  }
+
+  // ── Reçu de paiement : lit uniquement les champs du DTO 
+  Widget _buildRecuPaiement() {
+    final mode    = _cmd['operateurPaiement'] as String? ?? '';
+    final ref     = _cmd['transactionId'] as String?;
+    final paye    = (_cmd['montantPaye'] as num?)?.toInt()
+                    ?? (_cmd['montantTotal'] as num?)?.toInt() ?? 0;
+    final date    = _formatDatePaiement(_cmd['datePaiement'] as String?);
+    final especes = mode == 'ESPECES';
+
+    Widget ligne(String label, String valeur) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 110,
+                child: Text(label,
+                    style: GoogleFonts.poppins(
+                        fontSize: 11, color: AppColors.textMuted)),
+              ),
+              Expanded(
+                child: Text(valeur,
+                    style: GoogleFonts.poppins(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary)),
+              ),
+            ],
+          ),
+        );
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            const Icon(Icons.receipt_long_rounded,
+                size: 16, color: AppColors.green),
+            const SizedBox(width: 6),
+            Text("Reçu de paiement",
+                style: GoogleFonts.poppins(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary)),
+          ]),
+          const Divider(height: 16),
+          ligne("Mode", _labelsPaiement[mode] ?? _labelEtape(mode)),
+          ligne("Montant payé", "${_fmt(paye)} FCFA"),
+          if (!especes && ref != null && ref.isNotEmpty)
+            ligne("Référence", ref),
+          if (date.isNotEmpty) ligne("Date", date),
+          ligne("Confirmation",
+              especes ? "Par le prestataire" : "Par l'opérateur"),
+        ],
+      ),
+    );
+  }
+
+  String _formatDatePaiement(String? iso) {
+    final d = DateTime.tryParse(iso ?? '');
+    if (d == null) return '';
+    String deux(int n) => n.toString().padLeft(2, '0');
+    return '${deux(d.day)}/${deux(d.month)}/${d.year} à ${deux(d.hour)}:${deux(d.minute)}';
+  }
+
   // ── PaiementBottomSheet (WAVE, ORANGE_MONEY, YAS) ──────────────────────────
   Future<void> _showPaiementSheet(int commandeId, int montant) async {
     final result = await PaiementBottomSheet.show(
@@ -559,7 +710,7 @@ class _ClientDetailCommandeScreenState
       final res = await http.post(
         Uri.parse(
           '${ApiConstants.baseUrl}/paiement/commande/$commandeId'
-          '?montant=${result['montant']}'
+          '?montant=$montant'
           '&modePaiement=${result['operateur']}'
           '&reference=${Uri.encodeComponent(result['transactionId'] ?? '')}',
         ),
@@ -568,7 +719,7 @@ class _ClientDetailCommandeScreenState
       if (!mounted) return;
       if (res.statusCode == 200) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text('✅ Paiement enregistré !',
+          content: Text(' Paiement enregistré !',
               style: GoogleFonts.poppins(color: Colors.white)),
           backgroundColor: AppColors.green,
           behavior: SnackBarBehavior.floating,
@@ -623,7 +774,7 @@ class _ClientDetailCommandeScreenState
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 12)),
             onPressed: () => _accepterPrix(id, 'ACCEPTER'),
-            child: Text("✅ Accepter le devis",
+            child: Text(" Accepter le devis",
                 style: GoogleFonts.poppins(
                     fontSize: 12, fontWeight: FontWeight.w600)),
           ),
@@ -632,9 +783,91 @@ class _ClientDetailCommandeScreenState
     ]);
   }
 
-  // ════════════════════════════════════════════════════════════════════════════
+    // ── Justification du bilan ─
+  // detailPrixReel (backend) = JSON {"motif", "montantInitial", "montantFacture"}
+  // Tolérant : un ancien texte libre est affiché tel quel comme motif.
+  Map<String, dynamic>? get _justifBilan {
+    final raw = _cmd['detailPrixReel']?.toString().trim() ?? '';
+    if (raw.isEmpty) return null;
+    try {
+      final d = jsonDecode(raw);
+      if (d is Map) return Map<String, dynamic>.from(d);
+    } catch (_) {}
+    return {'motif': raw};
+  }
+
+  Widget _buildJustificationBilan() {
+    final j = _justifBilan;
+    if (j == null) return const SizedBox.shrink();
+
+    final motif   = (j['motif'] as String? ?? '').trim();
+    final initial = (j['montantInitial'] as num?)?.toInt();
+    final facture = (j['montantFacture'] as num?)?.toInt();
+    final modifie = initial != null && facture != null && initial != facture;
+    if (!modifie && motif.isEmpty) return const SizedBox.shrink();
+
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: AppColors.amberLight,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.amber.withValues(alpha: 0.3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            const Icon(Icons.fact_check_outlined,
+                size: 15, color: AppColors.amber),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                modifie
+                    ? "Montant ajusté après vérification"
+                    : "Note du prestataire",
+                style: GoogleFonts.poppins(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.amber),
+              ),
+            ),
+          ]),
+          if (modifie) ...[
+            const SizedBox(height: 6),
+            Row(children: [
+              Text("${_fmt(initial!)} FCFA",
+                  style: GoogleFonts.poppins(
+                      fontSize: 12,
+                      color: AppColors.textMuted,
+                      decoration: TextDecoration.lineThrough)),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 6),
+                child: Icon(Icons.arrow_forward_rounded,
+                    size: 14, color: AppColors.amber),
+              ),
+              Text("${_fmt(facture!)} FCFA",
+                  style: GoogleFonts.poppins(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary)),
+            ]),
+          ],
+          if (motif.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text("Motif : $motif",
+                style: GoogleFonts.poppins(
+                    fontSize: 12, color: AppColors.textPrimary, height: 1.4)),
+          ],
+        ],
+      ),
+    );
+  }
+
+  // ═════════════════════════════════
   // APPELS API
-  // ════════════════════════════════════════════════════════════════════════════
+  // ═════════════════════════════════
   Future<void> _annulerCommande(int id) async {
     final ok = await showDialog<bool>(
       context: context,
@@ -749,11 +982,11 @@ class _ClientDetailCommandeScreenState
       case 'CONFIRMEE':
         return {'label': 'Confirmée',        'color': AppColors.green};
       case 'EN_COURS':
-        return {'label': '⚙️ En cours',      'color': const Color(0xFFF97316)};
+        return {'label': ' En cours',      'color': const Color(0xFFF97316)};
       case 'ATTENTE_PAIEMENT':
         return {'label': '💳 À payer',       'color': Colors.orange};
       case 'CLOTUREE':
-        return {'label': 'Clôturée ✅',      'color': AppColors.green};
+        return {'label': 'Clôturée ',      'color': AppColors.green};
       case 'ANNULEE':
         return {'label': 'Annulée',          'color': Colors.red};
       case 'LITIGE':

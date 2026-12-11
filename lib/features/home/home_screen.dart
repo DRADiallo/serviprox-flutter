@@ -16,7 +16,9 @@ import '../../core/services/auth_storage.dart';
 // import '../reparation/reparation_screen.dart';
 // import '../soins/soins_screen.dart';
 
-// ══════════════════════════════════════════════════════════
+import 'package:memoireserviprox/features/client/liste_prestataires_vitrine_screen.dart';
+
+// ══
 // HomeScreen — Widget racine avec navigation
 //
 // Architecture de cet écran :
@@ -28,7 +30,7 @@ import '../../core/services/auth_storage.dart';
 // │   ├── _NotifsPage
 // │   └── _ProfilPage
 // └── NavigationBar (barre de navigation en bas)
-// ══════════════════════════════════════════════════════════
+// ═══
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -304,7 +306,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-// ══════════════════════════════════════════════════════════
+// ════
 // _HomeContent — Contenu de la page Accueil
 //
 // Changé de StatelessWidget en StatefulWidget car :
@@ -322,7 +324,7 @@ class _HomeScreenState extends State<HomeScreen> {
 //     ├── Text "Nos services"
 //     ├── Column (cartes services dynamiques)
 //     └── Section "Récemment utilisés"
-// ══════════════════════════════════════════════════════════
+// ═════
 class _HomeContent extends StatefulWidget {
   const _HomeContent();
 
@@ -332,7 +334,7 @@ class _HomeContent extends StatefulWidget {
 
 class _HomeContentState extends State<_HomeContent> {
 
-  // ── Variables d'état ────────────────────────────────
+  // ── Variables d'état ───
   // Ces variables déclenchent un rebuild via setState()
 
   String _nomComplet = '';         // Nom complet utilisateur connecté
@@ -574,7 +576,7 @@ class _HomeContentState extends State<_HomeContent> {
         'Double preuve sécurisée',
       ],
       'count': '$_countPressing prestataires',
-      'screen': ListePrestatairesScreen(           // ✅ CORRIGÉ
+      'screen': ListePrestatairesVitrineScreen(           //  CORRIGÉ
         typeServiceNom: 'PRESSING',
         titre: 'Pressing',
         themeColor: AppColors.primary,
@@ -594,7 +596,7 @@ class _HomeContentState extends State<_HomeContent> {
         'Garantie sur réparation',
       ],
       'count': '$_countReparation techniciens',
-      'screen': ListePrestatairesScreen(           // ✅ AJOUTÉ (était commenté)
+      'screen': ListePrestatairesVitrineScreen(           //  AJOUTÉ (était commenté)
         typeServiceNom: 'REPARATION',
         titre: 'Réparateurs',
         themeColor: AppColors.green,
@@ -615,7 +617,7 @@ class _HomeContentState extends State<_HomeContent> {
         'Désinsectisation',
       ],
       'count': '$_countSoins intervenants',
-      'screen': ListePrestatairesScreen(           // ✅ AJOUTÉ (était commenté)
+      'screen': ListePrestatairesVitrineScreen(           //  AJOUTÉ (était commenté)
         typeServiceNom: 'SOINS',
         titre: 'Soins à domicile',
         themeColor: AppColors.purple,
@@ -629,7 +631,7 @@ class _HomeContentState extends State<_HomeContent> {
       'description': 'Service disponible dans votre zone.',
       'features': ['Disponible', 'Professionnel'],
       'count': 'Prestataires disponibles',
-      'screen': ListePrestatairesScreen(           // ✅ CORRIGÉ (était PressingScreen)
+      'screen': ListePrestatairesVitrineScreen(           //  CORRIGÉ (était PressingScreen)
         typeServiceNom: type.toUpperCase(),
         titre: type,
         themeColor: AppColors.primary,

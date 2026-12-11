@@ -16,6 +16,7 @@ import 'package:memoireserviprox/features/client/Liste_prestataires_screen.dart'
 import '../../core/constants/api_constants.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/auth_storage.dart';
+import 'package:memoireserviprox/features/client/liste_prestataires_vitrine_screen.dart';
 
 
 class ClientHomeScreen extends StatefulWidget {
@@ -185,7 +186,7 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => ListePrestatairesScreen(
+        builder: (_) => ListePrestatairesVitrineScreen(
           typeServiceNom: nom,
           titre: libelle,
           themeColor: _hexToColor(hex),

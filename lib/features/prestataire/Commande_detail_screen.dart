@@ -24,6 +24,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
+import 'package:memoireserviprox/core/widgets/contenu_declare.dart';
 import 'package:memoireserviprox/features/commande/bilan_dialog.dart';
 import '../../core/constants/api_constants.dart';
 import '../../core/constants/app_colors.dart';
@@ -68,6 +69,9 @@ class _CommandeDetailScreenState extends State<CommandeDetailScreen> {
 
   // Montant établi lors du bilan (confirmé avec la commande)
   double _montantTotal = 0.0;
+
+  // Justification saisie au bilan (JSON → ?detailPrix= > visible par le client)
+  String? _detailPrix;
 
   // ── Étapes complètes (progress bar) ──────────────────────────────────────
   // Smart : gère l'ancienne archi (étapes métier seulement)
@@ -266,18 +270,21 @@ class _CommandeDetailScreenState extends State<CommandeDetailScreen> {
 
   // ── Dialog bilan (montant total) ──────────────────────────────────────────
   // ✅ Délègue à BilanDialog (bilan_dialog.dart) — rollback = retirer l'import
-  Future<bool> _showBilanDialog() async {
-    final montant = await BilanDialog.show(
+    Future<bool> _showBilanDialog() async {
+    final bilan = await BilanDialog.show(
       context,
       commande: _cmd,
       montantInitial: _montantTotal,
     );
-    if (montant == null) return false;
-    setState(() => _montantTotal = montant);
+    if (bilan == null) return false;
+    setState(() {
+      _montantTotal = bilan.montant;
+      _detailPrix = bilan.detailPrixJson; // null si rien à justifier
+    });
     return true;
   }
-
   // ── PUT /api/commande/{id}/statut?statut=...&acteurId=...&etapeCourante=... ──
+  
   Future<void> _avancerStatut() async {
      if (_loading) return;  // ← AJOUTER CETTE LIGNE
   final statut = _cmd['statut'] as String? ?? '';
@@ -291,10 +298,14 @@ class _CommandeDetailScreenState extends State<CommandeDetailScreen> {
     if (!ok) return;
     setState(() => _loading = true);
     try {
-      await http.put(
-        Uri.parse('${ApiConstants.commandes}/$id/fixer-prix'
-            '?prixPrestations=${_montantTotal.toStringAsFixed(0)}'
-            '&acteurId=${widget.prestataireId}'),
+            await http.put(
+        Uri.parse('${ApiConstants.commandes}/$id/fixer-prix').replace(
+          queryParameters: {
+            'prixPrestations': _montantTotal.toStringAsFixed(0),
+            'acteurId': '${widget.prestataireId}',
+            if (_detailPrix != null) 'detailPrix': _detailPrix!,
+          },
+        ),
         headers: headers,
       );
     } catch (_) {}
@@ -495,24 +506,33 @@ class _CommandeDetailScreenState extends State<CommandeDetailScreen> {
               const SizedBox(height: 16),
             ],
 
-            // ── Champs personnalisés ───────────────────────────────────
+            // ── Contenu déclaré par le client ──────────────────   // ← AJOUTE ICI
+            ContenuDeclareCard(
+              texte: _cmd['descriptionColis']?.toString(),
+              accent: AppColors.green,
+              accentLight: AppColors.greenLight,
+              bottomGap: 16,
+              note: 'À vérifier à la collecte / réception.',
+            ),
+
+            // ── Champs personnalisés 
             if (_getChampsCommande().isNotEmpty) ...[
               _buildChampsCard(),
               const SizedBox(height: 16),
             ],
 
-            // ── Agents (si avecAgent) ──────────────────────────────────
+            // ── Agents (si avecAgent) 
             if (_avecAgent) ...[
               _buildAgentsCard(),
               const SizedBox(height: 16),
             ],
 
-            // ── Message attente paiement ───────────────────────────────
+            // ── Message attente paiement 
+            // ── Attente paiement : le CLIENT choisit (en ligne ou espèces) ──
             if (statut == 'ATTENTE_PAIEMENT') ...[
-            if (_cmd['acceptePaiementEnLigne'] == true) ...[
-                _buildAttenteCard(),
-            ] else ...[
-              // ── Mode espèces : prestataire confirme la réception cash ──
+              _buildAttenteCard(),
+              const SizedBox(height: 10),
+              // Espèces : le prestataire confirme la réception (trace conservée).
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton.icon(
@@ -527,10 +547,13 @@ class _CommandeDetailScreenState extends State<CommandeDetailScreen> {
                   ),
                 ),
               ),
+              const SizedBox(height: 6),
+              Text('Si le client paie en ligne, la commande se clôture automatiquement.',
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.poppins(fontSize: 10, color: AppColors.textMuted)),
             ],
-          ],
 
-            // ── Bouton action ──────────────────────────────────────────
+            // ── Bouton action ───
             if (canAdvance) _buildActionButton(),
             const SizedBox(height: 20),
           ],
@@ -908,6 +931,7 @@ class _CommandeDetailScreenState extends State<CommandeDetailScreen> {
       ),
     );
   }
+  
 
   Widget _feeRow(String label, double montant) => Padding(
     padding: const EdgeInsets.only(bottom: 8),
