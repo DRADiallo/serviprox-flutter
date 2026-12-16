@@ -12,6 +12,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
+import 'package:memoireserviprox/features/fiches/fiche_garde.dart';
 import '../../core/constants/api_constants.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/auth_storage.dart';
@@ -115,7 +116,7 @@ class _PrestataireCommandesScreenState
     if (res.statusCode == 200) {
       final data = jsonDecode(res.body) as Map<String, dynamic>;
 
-      // ✅ FIX: lire depuis 'etapes' (List) ou 'etapesJson' (String)
+      // FIX: lire depuis 'etapes' (List) ou 'etapesJson' (String)
       // PAS 'etapesEffectivesJson' qui n'existe pas dans ConfigPrestataireDTO
       List<String> etapes = [];
       final etapesRaw = data['etapes'];
@@ -134,7 +135,7 @@ class _PrestataireCommandesScreenState
       List<Map<String, dynamic>> agents = [];
       if (avecAgent) agents = await _fetchAgents(_prestataireId);
 
-      // ✅ Affectations directes — pas de setState ici
+      //  Affectations directes — pas de setState ici
       // _init() fait le seul setState final après Future.wait
       _configEtapes = etapes;
       _avecAgent = avecAgent;
@@ -247,6 +248,9 @@ class _PrestataireCommandesScreenState
     if (nextStep['etapeCourante'] != null) {
       url += '&etapeCourante=${nextStep['etapeCourante']}';
     }
+    
+    // NEW Garde fou ! add
+    if (!await FicheGarde.autorise(context, cmd['id'], couleur: AppColors.green)) return;
 
     try {
       final res = await http.put(

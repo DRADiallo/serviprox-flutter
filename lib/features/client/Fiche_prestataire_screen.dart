@@ -534,7 +534,7 @@ class _FichePrestataireScreenState
               ? () => Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => NouvelleCommandeScreen(
+                      builder: (_) => NouvelleCommandeCarteScreen(
                         // Fusionne la config (prestations, modes, options)
                         // dans le map prestataire pour que NouvelleCommandeScreen
                         // ait tout ce dont il a besoin sans appel API supplémentaire

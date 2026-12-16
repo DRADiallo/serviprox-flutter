@@ -25,7 +25,15 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:memoireserviprox/core/widgets/contenu_declare.dart';
+import 'package:memoireserviprox/features/commande/mission_commande_widget.dart';
+import 'package:memoireserviprox/features/fiches/fiche_garde.dart';
+import 'package:memoireserviprox/features/fiches/fiche_modeles.dart';
+import 'package:memoireserviprox/features/fiches/fiches_commande_carte.dart';
+import 'package:memoireserviprox/features/prestataire/affecter_agent_sheet.dart';
 import 'package:memoireserviprox/features/commande/bilan_dialog.dart';
+import 'package:memoireserviprox/features/commande/bilan_constat_dialog.dart';
+import 'package:memoireserviprox/features/commande/constat_quantite.dart';
+import 'package:memoireserviprox/features/commande/date_heure_commande.dart';
 import '../../core/constants/api_constants.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/auth_storage.dart';
@@ -271,7 +279,7 @@ class _CommandeDetailScreenState extends State<CommandeDetailScreen> {
   // ── Dialog bilan (montant total) ──────────────────────────────────────────
   // ✅ Délègue à BilanDialog (bilan_dialog.dart) — rollback = retirer l'import
     Future<bool> _showBilanDialog() async {
-    final bilan = await BilanDialog.show(
+    final bilan = await BilanConstatDialog.show(
       context,
       commande: _cmd,
       montantInitial: _montantTotal,
@@ -286,7 +294,10 @@ class _CommandeDetailScreenState extends State<CommandeDetailScreen> {
   // ── PUT /api/commande/{id}/statut?statut=...&acteurId=...&etapeCourante=... ──
   
   Future<void> _avancerStatut() async {
-     if (_loading) return;  // ← AJOUTER CETTE LIGNE
+    if (_loading) return;  // ← AJOUTER CETTE LIGNE
+    // New add ou ajout 
+    if (!await FicheGarde.autorise(context, _cmd['id'], couleur: AppColors.green)) return;
+  
   final statut = _cmd['statut'] as String? ?? '';
   final id = _cmd['id'];
   final token = await AuthStorage.getToken();
@@ -394,7 +405,29 @@ class _CommandeDetailScreenState extends State<CommandeDetailScreen> {
   // }
 
   // ── Assigner un agent ─────────────────────────────────────────────────────
-  Future<void> _assignerAgent(int agentId) async {
+    Future<void> _assignerAgent(int agentId) async {
+    var nomAgent = '';
+    for (final a in _agents) {
+      if (a['id'] == agentId) {
+        nomAgent = '${a['prenom'] ?? ''} ${a['nom'] ?? ''}'.trim();
+      }
+    }
+    final fait = await AffecterAgentSheet.ouvrir(
+      context,
+      commandeId: (_cmd['id'] as num).toInt(),
+      agentId: agentId,
+      nomAgent: nomAgent,
+    );
+    if (!fait || !mounted) return;
+    setState(() {
+      _cmd['agentId'] = agentId;
+      for (final a in _agents) {
+        if (a['id'] == agentId) a['disponible'] = false;
+      }
+    });
+    _showSnack('Mission confiée ✓');
+  }
+  Future<void> _assignerAgentAncien(int agentId) async {
     final token = await AuthStorage.getToken();
     final id = _cmd['id'];
     try {
@@ -463,9 +496,9 @@ class _CommandeDetailScreenState extends State<CommandeDetailScreen> {
     return '${buf.toString()} FCFA';
   }
 
-  // ════════════════════════════════════════════════════════════════════════════
+  // ══════
   //  BUILD
-  // ════════════════════════════════════════════════════════════════════════════
+  // ══════
   @override
   Widget build(BuildContext context) {
     final statut = _cmd['statut'] as String? ?? 'CREE';
@@ -487,26 +520,27 @@ class _CommandeDetailScreenState extends State<CommandeDetailScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ── Carte progression ──────────────────────────────────────
+            // ── Carte progression ─
             _buildProgressCard(statut, ec),
             const SizedBox(height: 16),
 
-            // ── Montant (visible dès CONFIRMEE) ───────────────────────
+            // ── Montant (visible dès CONFIRMEE) ─
             if (statut != 'CREE' && statut != 'ANNULEE') ...[
               _buildMontantCard(statut),
               const SizedBox(height: 16),
             ],
 
-            // ── Infos client / commande ────────────────────────────────
+            // ── Infos client / commande 
             _buildInfoCard(),
             const SizedBox(height: 16),
-            // ✅ AJOUTER ICI — Services demandés
+            //  AJOUTER ICI — Services demandés
             if (_getLignesCommande().isNotEmpty) ...[
               _buildServicesCard(),
               const SizedBox(height: 16),
             ],
+            DetailConstatCard(commande: _cmd, bottomGap: 16),
 
-            // ── Contenu déclaré par le client ──────────────────   // ← AJOUTE ICI
+            // ── Contenu déclaré par le client ─   / AJOUTE ICI
             ContenuDeclareCard(
               texte: _cmd['descriptionColis']?.toString(),
               accent: AppColors.green,
@@ -526,6 +560,21 @@ class _CommandeDetailScreenState extends State<CommandeDetailScreen> {
               _buildAgentsCard(),
               const SizedBox(height: 16),
             ],
+
+            //New pour Mission L Agent
+            MissionsCommandeCarte(
+              commandeId: (_cmd['id'] as num).toInt(),
+              couleur: AppColors.green,
+              afficherRefus: true,
+              espaceApres: 16,
+            ),
+            FichesCommandeCarte(
+              commandeId: (_cmd['id'] as num).toInt(),
+              role: FicheActeur.prestataire,
+              couleur: AppColors.green,
+              prestataireId: widget.prestataireId,
+              espaceApres: 16,
+            ),
 
             // ── Message attente paiement 
             // ── Attente paiement : le CLIENT choisit (en ligne ou espèces) ──
@@ -592,7 +641,7 @@ class _CommandeDetailScreenState extends State<CommandeDetailScreen> {
         return;
       }
 
-      // ✅ Mise à jour locale directe — même pattern que _assignerAgent()
+      //  Mise à jour locale directe — même pattern que _assignerAgent()
       setState(() {
         _cmd = Map<String, dynamic>.from(_cmd)..['statut'] = 'CLOTUREE';
         _loading = false;
@@ -604,7 +653,7 @@ class _CommandeDetailScreenState extends State<CommandeDetailScreen> {
     }
   }
 
-  // ── Carte progression ──────────────────────────────────────────────────────
+  // ── Carte progression ─
   Widget _buildProgressCard(String statut, String? ec) {
     return Container(
       decoration: BoxDecoration(
@@ -750,9 +799,9 @@ class _CommandeDetailScreenState extends State<CommandeDetailScreen> {
             _cmd['telephoneClient'] as String? ?? '-'),    // ← était clientTel
         _infoRow(Icons.location_on_outlined, 'Mode dépôt',
             _cmd['modeDepot'] as String? ?? '-'),          // ← remplace adresse
-        if (_cmd['dateCommande'] != null)
+        if (_cmd['dateHeureCommande'] != null || _cmd['dateCommande'] != null)
           _infoRow(Icons.calendar_today_outlined, 'Date',
-              _formatDate(_cmd['dateCommande'].toString())),// ← était dateCreation
+              DateHeureCommande.format(_cmd)), // « 11/12/2026 à 12h 11 mn »
       ],
     ),
   );
@@ -833,27 +882,28 @@ class _CommandeDetailScreenState extends State<CommandeDetailScreen> {
   }
 
   // ── Lignes de commande (services demandés) ─────────────────────────────────
-  List<Map<String, dynamic>> _getLignesCommande() {
-  final raw = _cmd['lignes'];  //  'lignesCommande' -> 'lignes'
-  if (raw == null) return [];
-  if (raw is List) return raw.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    List<Map<String, dynamic>> _getLignesCommande() =>
+      ConstatQuantite.lignesEffectives(_cmd);
+  // List<Map<String, dynamic>> _getLignesCommande() {
+  // final raw = _cmd['lignes'];  //  'lignesCommande' -> 'lignes'
+  // if (raw == null) return [];
+  // if (raw is List) return raw.map((e) => Map<String, dynamic>.from(e as Map)).toList();
   
   
-    if (raw is String && raw.isNotEmpty) {
-      try {
-        return (jsonDecode(raw) as List)
-            .map((e) => Map<String, dynamic>.from(e as Map))
-            .toList();
-      } catch (_) { return []; }
-    }
-    return [];
-  }
+  //   if (raw is String && raw.isNotEmpty) {
+  //     try {
+  //       return (jsonDecode(raw) as List)
+  //           .map((e) => Map<String, dynamic>.from(e as Map))
+  //           .toList();
+  //     } catch (_) { return []; }
+  //   }
+  //   return [];
+  // }
 
   Widget _buildServicesCard() {
     final lignes = _getLignesCommande();
-    final fraisCollecte  = (_cmd['prixCourseCollecte']  as num?)?.toDouble() ?? 0;
-    final fraisLivraison = (_cmd['prixCourseLivraison'] as num?)?.toDouble() ?? 0;
-
+    final double fraisCollecte  = ConstatQuantite.fraisCollecte(_cmd);
+    final double fraisLivraison = ConstatQuantite.fraisLivraison(_cmd);
     double sousTotal = 0;
 
     return _card(
@@ -865,12 +915,11 @@ class _CommandeDetailScreenState extends State<CommandeDetailScreen> {
           // ── Lignes services ──
           ...lignes.map((l) {
             final nom  = l['typePrestation'] as String? ?? '-';
-            final qte   = (l['quantite']    as num?)?.toDouble() ?? 0;
             final unite = l['unite']        as String? ?? '';
             final prix = (l['montantLigne']  as num?)?.toDouble() ?? 0;
             sousTotal  += prix;
             final label = unite.isNotEmpty
-                ? '$nom × ${qte % 1 == 0 ? qte.toInt() : qte} $unite'
+                ? '$nom × ${ConstatQuantite.quantiteAvecUnite(l)}'
                 : nom;
             return Padding(
               padding: const EdgeInsets.only(bottom: 8),
@@ -919,7 +968,8 @@ class _CommandeDetailScreenState extends State<CommandeDetailScreen> {
                 border: Border.all(color: AppColors.amber.withOpacity(0.3)),
               ),
               child: Text(
-                '💡 Pesez et vérifiez l\'état réel — vous pouvez ajuster le montant lors du bilan.',
+                '💡 ${ConstatQuantite.config(_cmd).rappelVerification}\n'
+                'Vous pouvez ajuster le montant lors du bilan.',
                 style: GoogleFonts.poppins(
                     fontSize: 11,
                     color: AppColors.amber,
@@ -1122,6 +1172,12 @@ class _CommandeDetailScreenState extends State<CommandeDetailScreen> {
     );
   }
 }
+
+
+
+
+
+
 
 
 

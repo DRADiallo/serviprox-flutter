@@ -1,6 +1,7 @@
 // lib/features/auth/splash_screen.dart
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:memoireserviprox/features/agent/mission/agent_accueil_screen.dart';
 import 'package:memoireserviprox/features/prestataire/prestataire_home_screen.dart';
 import '../../core/constants/app_colors.dart';
 import 'login_screen.dart';
@@ -65,6 +66,9 @@ class _SplashScreenState extends State<SplashScreen>
                 // ✅ PrestataireHomeScreen lit lui-même l'userId
                 //    depuis AuthStorage — plus besoin de le passer
                 return const PrestataireHomeScreen();
+              case 'LIVREUR':
+              case 'AGENT':
+                return const AgentAccueilScreen();  
               case 'ADMIN':
                 return const HomeScreen();
               default:

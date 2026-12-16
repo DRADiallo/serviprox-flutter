@@ -147,7 +147,7 @@ class ServiProxApp extends StatelessWidget {
           // ── Nouvelle commande (générique) ──────────────────────────────
           case '/nouvelle-commande':
             return MaterialPageRoute(
-              builder: (_) => NouvelleCommandeScreen(
+              builder: (_) => NouvelleCommandeCarteScreen(
                 prestataire:
                     args?['prestataire'] as Map<String, dynamic>? ?? {},
               ));
