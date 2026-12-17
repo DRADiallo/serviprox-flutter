@@ -298,18 +298,16 @@ class _NouvelleCommandeCarteScreenState extends State<NouvelleCommandeCarteScree
       setState(() => _isSubmitting = false);
 
       if (res.statusCode == 200 || res.statusCode == 201) {
-
-          await enregistrerLieuApresCreation(
+        // 1) Fiche « Demande » (réparation, soins) : elle peut aussi donner une adresse.
+        await fiches.enregistrerApresCreation(context, res.body);
+        // 2) Le lieu choisi sur cette page (adresse + épingle) passe EN DERNIER : le serveur
+        //    remplace le lieu en entier, donc UN SEUL appel, avec les trois valeurs.
+        await enregistrerLieuApresCreation(
           reponseCommande: utf8.decode(res.bodyBytes),
           adresse: _needsAdresse ? _adresseController.text : null,
           latitude: _needsAdresse ? _positionCollecte?.latitude : null,
           longitude: _needsAdresse ? _positionCollecte?.longitude : null,
-          );
-          await fiches.enregistrerApresCreation(context, res.body);
-          await enregistrerLieuApresCreation(
-            reponseCommande: res.body,
-            adresse: _needsAdresse ? _adresseController.text : null,
-          );
+        );
 
         await _showSuccessDialog();
       } else {

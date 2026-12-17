@@ -5,7 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:memoireserviprox/core/services/notification_service.dart';
-import 'package:memoireserviprox/features/agent/AgentHomeScreen.dart';
+//import 'package:memoireserviprox/features/agent/AgentHomeScreen.dart';
+import 'package:memoireserviprox/features/agent/mission/agent_accueil_screen.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/api_constants.dart';
 import '../../core/services/auth_storage.dart';
@@ -155,10 +156,10 @@ class _OtpScreenState extends State<OtpScreen> {
                     return const PrestataireHomeScreen();
                    // AGENT
                   case 'AGENT':
-                    return const AgentHomeScreen();  
+                    return const AgentAccueilScreen();  
                   // AJOUT
                   case 'LIVREUR':
-                    return const AgentHomeScreen();
+                    return const AgentAccueilScreen();
                   default:
                     // CLIENT
                     return const HomeScreen();

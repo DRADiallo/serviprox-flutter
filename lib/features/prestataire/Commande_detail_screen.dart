@@ -37,7 +37,7 @@ import 'package:memoireserviprox/features/commande/date_heure_commande.dart';
 import '../../core/constants/api_constants.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/auth_storage.dart';
-// ✅ Nouveaux fichiers extraits pour faciliter le rollback
+//  Nouveaux fichiers extraits pour faciliter le rollback
 import '../commande/commande_progress_bar.dart';
 import 'bilan_dialog.dart';
 
@@ -277,7 +277,7 @@ class _CommandeDetailScreenState extends State<CommandeDetailScreen> {
 }
 
   // ── Dialog bilan (montant total) ──────────────────────────────────────────
-  // ✅ Délègue à BilanDialog (bilan_dialog.dart) — rollback = retirer l'import
+  //  Délègue à BilanDialog (bilan_dialog.dart) — rollback = retirer l'import
     Future<bool> _showBilanDialog() async {
     final bilan = await BilanConstatDialog.show(
       context,
@@ -427,23 +427,23 @@ class _CommandeDetailScreenState extends State<CommandeDetailScreen> {
     });
     _showSnack('Mission confiée ✓');
   }
-  Future<void> _assignerAgentAncien(int agentId) async {
-    final token = await AuthStorage.getToken();
-    final id = _cmd['id'];
-    try {
-      final res = await http.put(
-        Uri.parse(
-            '${ApiConstants.commandes}/$id/assigner-agent?agentId=$agentId'),
-        headers: {'Authorization': 'Bearer $token'},
-      );
-      if (res.statusCode == 200) {
-        setState(() => _cmd = jsonDecode(res.body) as Map<String, dynamic>);
-        _showSnack('Agent assigné ✓');
-      }
-    } catch (e) {
-      debugPrint('Assign agent error: $e');
-    }
-  }
+  // Future<void> _assignerAgentAncien(int agentId) async {
+  //   final token = await AuthStorage.getToken();
+  //   final id = _cmd['id'];
+  //   try {
+  //     final res = await http.put(
+  //       Uri.parse(
+  //           '${ApiConstants.commandes}/$id/assigner-agent?agentId=$agentId'),
+  //       headers: {'Authorization': 'Bearer $token'},
+  //     );
+  //     if (res.statusCode == 200) {
+  //       setState(() => _cmd = jsonDecode(res.body) as Map<String, dynamic>);
+  //       _showSnack('Agent assigné ✓');
+  //     }
+  //   } catch (e) {
+  //     debugPrint('Assign agent error: $e');
+  //   }
+  // }
 
   void _showSnack(String msg, {bool isError = false}) {
     if (!mounted) return;
@@ -999,7 +999,11 @@ class _CommandeDetailScreenState extends State<CommandeDetailScreen> {
 
   // ── Section agents ─────────────────────────────────────────────────────────
   Widget _buildAgentsCard() {
-    final agentAssigneId = _cmd['agentId'] as int?;
+    //final agentAssigneId = _cmd['agentId'] as int?;
+    final assignes = <int>{
+      for (final k in ['agentId', 'agentCollecteId', 'agentLivraisonId'])
+        if (_cmd[k] is num) (_cmd[k] as num).toInt(),
+    };
     return _card(
       title: 'Agents',
       icon: Icons.people_alt_outlined,
@@ -1011,7 +1015,8 @@ class _CommandeDetailScreenState extends State<CommandeDetailScreen> {
           : Column(
               children: _agents.map((agent) {
                 final id = agent['id'] as int?;
-                return _buildAgentTile(agent, id == agentAssigneId);
+                return _buildAgentTile(agent, id != null && assignes.contains(id));
+                //return _buildAgentTile(agent, id == agentAssigneId);
               }).toList()),
     );
   }

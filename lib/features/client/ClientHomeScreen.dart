@@ -39,7 +39,7 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
       'nom': 'PRESSING',
       'libelle': 'Pressing',
       'description': 'Nettoyage & repassage',
-      'icone': '🧺',
+      'icone': '',
       'couleur': '#185FA5',
     },
     {
@@ -53,14 +53,14 @@ class _ClientHomeScreenState extends State<ClientHomeScreen> {
       'nom': 'COIFFURE',
       'libelle': 'Coiffure',
       'description': 'Soins capillaires',
-      'icone': '💇',
+      'icone': '',
       'couleur': '#27500A',
     },
     {
       'nom': 'SOINS',
       'libelle': 'Soins & Beauté',
       'description': 'Bien-être à domicile',
-      'icone': '💆',
+      'icone': '',
       'couleur': '#7C3AED',
     },
     {

@@ -1,5 +1,6 @@
 class ApiConstants {
-  // ← Remplacer par l'IP de votre machine : 10.158.100.252 uasz
+  // ← Remplacer par l'IP de votre machine : 10.158.100.252  uasz
+  // 192.168.137.25 BUC4
   // Chrome (émulateur) → 192.168.1.30 zig cbre 
   // Samsung (physique) → '192.168.1.239' dakar chambre 
   static const String _host = '192.168.137.25';
