@@ -167,9 +167,13 @@ class ConstatQuantite {
   static double fraisCollecte(Map<String, dynamic> commande) =>
       _frais(commande, 'prixCourseCollecte', 'fraisCollecte');
 
+  //  le serveur garde les frais (prixCourseCollecte / prixCourseLivraison) : le commentaire
+  // ci-dessus décrit les anciennes commandes. Le frais de livraison ne compte que si le client a choisi
+  // la livraison (même règle que le serveur : FraisCommande).
   static double fraisLivraison(Map<String, dynamic> commande) =>
-      _frais(commande, 'prixCourseLivraison', 'fraisLivraison');
-
+      commande['livraisonDemandee'] == true
+          ? _frais(commande, 'prixCourseLivraison', 'fraisLivraison')
+          : 0.0;
   static double _frais(
       Map<String, dynamic> commande, String champServeur, String champDetail) {
     final double serveur = _nombre(commande[champServeur]) ?? 0;
@@ -381,8 +385,11 @@ class DetailConstatCard extends StatelessWidget {
       titre = 'Note du prestataire';
     }
 
-    final frais = ConstatQuantite.fraisCollecte(commande) +
-        ConstatQuantite.fraisLivraison(commande);
+    // Les frais compris dans les montants de cette carte = ceux que le bilan a enregistrés
+    // (le frais de livraison choisi plus tard par le client a sa propre ligne : il n'y est pas).
+    final frais = ((_entier(d['fraisCollecte']) ?? 0) +
+            (_entier(d['fraisLivraison']) ?? 0))
+        .toDouble();
 
     return Container(
       width: double.infinity,

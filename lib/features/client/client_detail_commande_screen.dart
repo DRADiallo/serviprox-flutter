@@ -114,9 +114,31 @@ class _ClientDetailCommandeScreenState
   }
 
   // ── Toutes les étapes pour la barre de progression ───────────────────────
+    // Ordre réel des étapes de CETTE commande : avec la livraison à domicile, le paiement vient
+  // AVANT l'étape de livraison (le serveur l'a placé ainsi dans etapesEffectives) ; on le suit tel quel.
+  List<String> get _etapesReelles {
+    try {
+      final raw = _cmd['etapesEffectives'];
+      final toutes = (raw is List
+              ? List<String>.from(raw)
+              : List<String>.from(jsonDecode(raw as String) as List))
+          .map((s) => s.toUpperCase())
+          .toList();
+      if (toutes.length > 3 &&
+          toutes.first == 'CREE' &&
+          toutes.contains('ATTENTE_PAIEMENT') &&
+          toutes.last == 'CLOTUREE') {
+        return toutes;
+      }
+    } catch (_) {}
+    return const [];
+  }
+
   List<String> get _etapes {
     final etapes2 = _etapes2;
     if (etapes2.isEmpty) return _etapesFallback;
+    final reelles = _etapesReelles;
+    if (reelles.isNotEmpty) return reelles;
     return ['CREE', 'CONFIRMEE', ...etapes2, 'ATTENTE_PAIEMENT', 'CLOTUREE'];
   }
 
@@ -129,14 +151,41 @@ class _ClientDetailCommandeScreenState
       case 'CONFIRMEE': return 1;
       case 'EN_COURS':
         final ec = (_cmd['etapeCourante'] as String? ?? '').toUpperCase();
-        final idx = _etapes2.indexOf(ec);
-        return idx >= 0 ? 2 + idx : 2;
-      case 'ATTENTE_PAIEMENT': return 2 + _etapes2.length;
-      case 'CLOTUREE': return 3 + _etapes2.length;
+        final idx = _etapes.indexOf(ec);
+        return idx >= 0 ? idx : 2;
+      case 'ATTENTE_PAIEMENT':
+        final p = _etapes.indexOf('ATTENTE_PAIEMENT');
+        return p >= 0 ? p : 2 + _etapes2.length;
+      case 'CLOTUREE': return _etapes.length - 1;
       case 'ANNULEE': return -1;
       default: return 0;
     }
   }
+  
+  
+  // List<String> get _etapes {
+  //   final etapes2 = _etapes2;
+  //   if (etapes2.isEmpty) return _etapesFallback;
+  //   return ['CREE', 'CONFIRMEE', ...etapes2, 'ATTENTE_PAIEMENT', 'CLOTUREE'];
+  // }
+
+  // String get _statut => _cmd['statut'] as String? ?? '';
+
+  // // ── Index dans la barre de progression (openEHR deux couches) ───────────
+  // int get _currentIdx {
+  //   switch (_statut) {
+  //     case 'CREE': return 0;
+  //     case 'CONFIRMEE': return 1;
+  //     case 'EN_COURS':
+  //       final ec = (_cmd['etapeCourante'] as String? ?? '').toUpperCase();
+  //       final idx = _etapes2.indexOf(ec);
+  //       return idx >= 0 ? 2 + idx : 2;
+  //     case 'ATTENTE_PAIEMENT': return 2 + _etapes2.length;
+  //     case 'CLOTUREE': return 3 + _etapes2.length;
+  //     case 'ANNULEE': return -1;
+  //     default: return 0;
+  //   }
+  // }
 
   // ════════════════════════════════════════════════════════════════════════════
   // BUILD
@@ -520,13 +569,29 @@ class _ClientDetailCommandeScreenState
             ? etapeCourante[0].toUpperCase() +
               etapeCourante.substring(1).toLowerCase().replaceAll('_', ' ')
             : 'En cours';
-        return _infoBox(const Color(0xFFFFF3E0), const Color(0xFFF97316),
-            Icons.settings_outlined,
-            " Étape en cours : $labelEtape");
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _infoBox(const Color(0xFFFFF3E0), const Color(0xFFF97316),
+                Icons.settings_outlined,
+                " Étape en cours : $labelEtape"),
+            // Livraison à domicile : suivi, puis « Tout est conforme » / « Signaler un problème »
+            LivraisonReceptionCarte(
+              commandeId: id,
+              espaceAvant: 10,
+              onChange: _refresh,
+            ),
+          ],
+        );
 
       // ── ATTENTE_PAIEMENT : le client doit payer 
       case 'ATTENTE_PAIEMENT':
-        return _buildChoixPaiement(id, montant);
+        // Livraison à domicile : le client choisit (livraison ou retrait) AVANT de payer
+        return LivraisonAvantPaiement(
+          commandeId: id,
+          onChange: _refresh,
+          child: _buildChoixPaiement(id, montant),
+        );
 
       case 'CLOTUREE':
         return Column(
@@ -635,7 +700,8 @@ class _ClientDetailCommandeScreenState
           _infoBox(
             AppColors.amberLight, AppColors.amber, Icons.hourglass_top_rounded,
             "💵 Remettez ${_fmt(montant)} FCFA en espèces au prestataire. "
-            "Votre commande sera clôturée dès qu'il aura confirmé la réception."),
+            "Votre commande sera ${_cmd['livraisonDemandee'] == true ? 'livrée' : 'clôturée'} "
+            "dès qu'il aura confirmé la réception."),
         ],
       ],
     );

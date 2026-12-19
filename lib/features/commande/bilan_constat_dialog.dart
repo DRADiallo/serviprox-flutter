@@ -102,7 +102,8 @@ class BilanConstatDialog {
   static Future<BilanResult?> show(
     BuildContext context, {
     required Map<String, dynamic> commande,
-    double montantInitial = 0,
+        double montantInitial = 0,
+    bool avecFraisCollecte = false, // true : le bilan permet de saisir les frais de collecte
   }) {
     return showDialog<BilanResult>(
       context: context,
@@ -110,6 +111,7 @@ class BilanConstatDialog {
       builder: (_) => _BilanConstatContenu(
         commande: commande,
         montantInitial: montantInitial,
+        avecFraisCollecte: avecFraisCollecte,
       ),
     );
   }
@@ -207,11 +209,13 @@ class _FormatQuantite extends TextInputFormatter {
 
 class _BilanConstatContenu extends StatefulWidget {
   final Map<String, dynamic> commande;
-  final double montantInitial;
+    final double montantInitial;
+  final bool avecFraisCollecte;
 
   const _BilanConstatContenu({
     required this.commande,
     required this.montantInitial,
+    this.avecFraisCollecte = false,
   });
 
   @override
@@ -222,7 +226,7 @@ class _BilanConstatContenuState extends State<_BilanConstatContenu> {
   late final ConstatConfig _cfg; // règles du service (Couche 2), lues dans la commande
   late final List<ArticleDeclare> _articles;
   late final List<_LigneBilan> _lignes;
-  late final double _fraisCollecte;
+             double _fraisCollecte = 0; // saisi dans le bilan quand la commande a une collecte à domicile
   late final double _fraisLivraison;
   late final TextEditingController _montantCtrl;
   final TextEditingController _noteCtrl = TextEditingController();
@@ -515,8 +519,11 @@ class _BilanConstatContenuState extends State<_BilanConstatContenu> {
                           fontSize: 11, color: AppColors.red)),
                 ),
 
-              // ── FRAIS ──
-              if (_fraisCollecte > 0) ...[
+             // ─//// FRAIS /////─
+              if (widget.avecFraisCollecte) ...[
+                const Divider(height: 14),
+                _champFraisCollecte(),
+              ] else if (_fraisCollecte > 0) ...[
                 const Divider(height: 14),
                 _ligneFrais('Frais collecte', _fraisCollecte),
               ],
@@ -737,6 +744,69 @@ class _BilanConstatContenuState extends State<_BilanConstatContenu> {
       ),
     );
   }
+
+    /// Le prestataire tape (ou efface) le frais de collecte : le montant facturé suit.
+  void _surFraisCollecte(String texte) {
+    final nouveau =
+        double.tryParse(texte.replaceAll(' ', '').replaceAll(',', '.')) ?? 0.0;
+    final ecart = nouveau - _fraisCollecte;
+    setState(() {
+      _fraisCollecte = nouveau;
+      _erreurMontant = null;
+      _erreurNote = null;
+      final saisi = _montantSaisi;
+      if (saisi != null) {
+        // le frais s'ajoute (ou se retire) du montant, même retouché à la main
+        final v = saisi + ecart;
+        if (v > 0) _montantCtrl.text = v.round().toString();
+      } else {
+        final t = _totalCalcule();
+        if (t > 0) _montantCtrl.text = t.round().toString();
+      }
+    });
+  }
+
+  /// Le prestataire fixe ce que coûte la collecte à domicile (vide = gratuite) : elle s'ajoute au montant total.
+  Widget _champFraisCollecte() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _etiquette('FRAIS DE COLLECTE À DOMICILE'),
+        const SizedBox(height: 6),
+        TextFormField(
+          initialValue:
+              _fraisCollecte > 0 ? _fraisCollecte.round().toString() : '',
+          keyboardType: TextInputType.number,
+          inputFormatters: [
+            FilteringTextInputFormatter.digitsOnly,
+            LengthLimitingTextInputFormatter(7),
+          ],
+          onChanged: _surFraisCollecte,
+          style: GoogleFonts.poppins(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary),
+          decoration: InputDecoration(
+            hintText: '0',
+            suffixText: 'FCFA',
+            suffixStyle:
+                GoogleFonts.poppins(fontSize: 13, color: AppColors.textSecond),
+            isDense: true,
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Ajouté au montant total. Laissez vide si la collecte est gratuite.',
+          style: GoogleFonts.poppins(fontSize: 10, color: AppColors.textSecond),
+        ),
+      ],
+    );
+  }
+
+  Widget _ligneFrais(String libelle, double montant) {
 
   Widget _ligneFrais(String libelle, double montant) {
     return Row(children: [

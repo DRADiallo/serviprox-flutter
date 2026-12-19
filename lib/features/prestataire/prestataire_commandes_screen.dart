@@ -151,7 +151,7 @@ class _PrestataireCommandesScreenState
     try {
       final token = await AuthStorage.getToken();
       final res = await http.get(
-        Uri.parse('${ApiConstants.baseUrl}/agents/prestataire/$prestataireId'),
+        Uri.parse('${ApiConstants.baseUrl}/agent/prestataire/$prestataireId'),
         headers: {'Authorization': 'Bearer $token'},
       );
       if (res.statusCode == 200) {
@@ -172,7 +172,11 @@ class _PrestataireCommandesScreenState
       headers: {'Authorization': 'Bearer $token'},
     );
     if (res.statusCode == 200) {
+      // final list = (jsonDecode(res.body) as List).cast<Map<String, dynamic>>();
       final list = (jsonDecode(res.body) as List).cast<Map<String, dynamic>>();
+      // La plus récente en haut : le numéro d'une commande grandit avec le temps
+      list.sort((a, b) =>
+          ((b['id'] as num?) ?? 0).compareTo((a['id'] as num?) ?? 0));
       if (triggerSetState) {
         if (mounted) setState(() { _commandes = list; });
       } else {
@@ -210,11 +214,17 @@ class _PrestataireCommandesScreenState
   // ── Prochaine transition (architecture openEHR) ─────────────────────────
   Map<String, String?>? _getNextStep(Map<String, dynamic> cmd) {
     final statut = cmd['statut'] as String? ?? 'CREE';
+    
     if (statut == 'CLOTUREE' || statut == 'ANNULEE' || statut == 'LITIGE') return null;
+    
     // ATTENTE_PAIEMENT → le prestataire confirme paiement reçu → CLOTUREE
     if (statut == 'ATTENTE_PAIEMENT') return {'statut': 'CLOTUREE', 'etapeCourante': null};
+    
     // devisEnAttente → attente client, pas de bouton avancer
     if (cmd['devisEnAttente'] == true) return null;
+
+    // Livraison choisie par le client : c'est LUI qui clôture, en confirmant la réception
+    if (statut == 'EN_COURS' && cmd['livraisonDemandee'] == true) return null;
 
     final etapes = _getCommandeEtapes(cmd); // Couche 2 opaque
 
@@ -323,7 +333,7 @@ class _PrestataireCommandesScreenState
       );
       if (res.statusCode == 200) {
         await _loadCommandes();
-        _showSnack('✅ Paiement confirmé — commande clôturée !');
+        _showSnack(' Paiement confirmé  !');
       } else {
         _showSnack('Erreur ${res.statusCode}', isError: true);
       }

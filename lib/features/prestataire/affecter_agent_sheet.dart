@@ -72,14 +72,17 @@ class _AffecterAgentSheetState extends State<AffecterAgentSheet> {
   }
 
   Future<void> _charger() async {
+
     setState(() {
       _erreurChargement = null;
       _types = null;
     });
+    
     try {
       final types = await MissionAgentApi.types(widget.commandeId);
       if (!mounted) return;
-      final libres = types.where((t) => !t.dejaAssignee).toList();
+      // final libres = types.where((t) => !t.dejaAssignee).toList();
+         final libres =types.where((t) => !t.dejaAssignee && t.assignable).toList();
       setState(() {
         _types = types;
         _choix = libres.length == 1 ? libres.first.code : null;
@@ -244,7 +247,7 @@ class _AffecterAgentSheetState extends State<AffecterAgentSheet> {
   Widget _tuileType(TypeMissionPropose t) {
     final choisi = _choix == t.code;
     final couleur = MissionStyle.couleur(t.couleur);
-    final bloque = t.dejaAssignee;
+    final bloque = t.dejaAssignee || !t.assignable;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
@@ -287,10 +290,13 @@ class _AffecterAgentSheetState extends State<AffecterAgentSheet> {
                                   ? AppColors.textMuted
                                   : AppColors.textPrimary)),
                       Text(
-                        bloque
+                          t.dejaAssignee
                             ? 'Déjà confiée${t.nomAgent != null ? ' à ${t.nomAgent}' : ''}'
                                 '${t.statutAffectation != null ? ' · ${MissionStyle.libelleStatut(t.statutAffectation!)}' : ''}'
-                            : '${t.nombreEtapes} étape${t.nombreEtapes > 1 ? 's' : ''}',
+                            : !t.assignable
+                                ? (t.raisonRefus ??
+                                    'Plus possible pour cette commande.')
+                                : '${t.nombreEtapes} étape${t.nombreEtapes > 1 ? 's' : ''}',
                         style: GoogleFonts.poppins(
                             fontSize: 11, color: AppColors.textSecond),
                       ),

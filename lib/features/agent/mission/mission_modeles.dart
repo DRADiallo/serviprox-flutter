@@ -417,6 +417,11 @@ class TypeMissionPropose {
   final String? etapeCommande;
   final int nombreEtapes;
   final bool dejaAssignee;
+  /// Faux si la mission ne peut plus être confiée (commande clôturée, étape dépassée).
+  final bool assignable;
+  /// Pourquoi, prêt à afficher ; null si la mission peut être confiée.
+  final String? raisonRefus;
+
   final String? statutAffectation;
   final String? nomAgent;
 
@@ -428,6 +433,8 @@ class TypeMissionPropose {
     this.etapeCommande,
     this.nombreEtapes = 0,
     this.dejaAssignee = false,
+    this.assignable = true,
+    this.raisonRefus,
     this.statutAffectation,
     this.nomAgent,
   });
@@ -445,6 +452,8 @@ class TypeMissionPropose {
       etapeCommande: _texte(j['etapeCommande']),
       nombreEtapes: _entier(j['nombreEtapes']) ?? 0,
       dejaAssignee: _booleen(j['dejaAssignee']),
+      assignable: j['assignable'] != false && j['assignable'] != 'false',
+      raisonRefus: _texte(j['raisonRefus']),
       statutAffectation: _texte(j['statutAffectation']),
       nomAgent: _texte(j['nomAgent']),
     );

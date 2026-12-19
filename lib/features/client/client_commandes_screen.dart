@@ -2427,7 +2427,7 @@ String _getLabelType(String type) {
     case 'RECEPTION_PRESTATAIRE': return "🏪 Réception"; // ← plus "pressing"
     case 'LIVRAISON_CLIENT':     return "🚚 Livraison";
     case 'AVANT_INTERVENTION':   return "📸 Avant";
-    case 'APRES_INTERVENTION':   return "✅ Après";
+    case 'APRES_INTERVENTION':   return " Après";
     default:                     return "📸 $type";
   }
 }

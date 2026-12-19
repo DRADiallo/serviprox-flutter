@@ -34,6 +34,7 @@ import 'package:memoireserviprox/features/commande/bilan_dialog.dart';
 import 'package:memoireserviprox/features/commande/bilan_constat_dialog.dart';
 import 'package:memoireserviprox/features/commande/constat_quantite.dart';
 import 'package:memoireserviprox/features/commande/date_heure_commande.dart';
+import 'package:memoireserviprox/features/prestataire/appel_agent.dart';
 import '../../core/constants/api_constants.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/auth_storage.dart';
@@ -80,6 +81,9 @@ class _CommandeDetailScreenState extends State<CommandeDetailScreen> {
 
   // Justification saisie au bilan (JSON → ?detailPrix= > visible par le client)
   String? _detailPrix;
+
+  // Frais de collecte saisis dans le bilan (0 = gratuit)
+  double _fraisCollecte = 0.0;
 
   // ── Étapes complètes (progress bar) ──────────────────────────────────────
   // Smart : gère l'ancienne archi (étapes métier seulement)
@@ -170,6 +174,12 @@ class _CommandeDetailScreenState extends State<CommandeDetailScreen> {
   final posActuelle = (statut == 'EN_COURS' && ec.isNotEmpty) ? ec : statut;
   final idx = full.indexOf(posActuelle);
   if (idx < 0 || idx >= full.length - 1) return null;
+    // Livraison choisie par le client : c'est LUI qui clôture, en confirmant la réception.
+  if (statut == 'EN_COURS' &&
+      _cmd['livraisonDemandee'] == true &&
+      full[idx + 1] == 'CLOTUREE') {
+    return null;
+  }
   return {'prochaine': full[idx + 1]};
 }
   // Map<String, String?>? get _prochainStep {
@@ -283,10 +293,16 @@ class _CommandeDetailScreenState extends State<CommandeDetailScreen> {
       context,
       commande: _cmd,
       montantInitial: _montantTotal,
+      // La collecte à domicile se facture dans le bilan : le serveur dit si cette commande en a une
+      avecFraisCollecte: _prealable.etat.requis,
     );
     if (bilan == null) return false;
+    // Le montant du bilan contient le frais de collecte saisi : les prestations seules = bilan − frais
+    final fraisCollecte = bilan is BilanConstatResult ? bilan.fraisCollecte : 0.0;
+    final prestations = bilan.montant - fraisCollecte;
     setState(() {
-      _montantTotal = bilan.montant;
+      _montantTotal = prestations > 0 ? prestations : 0.0;
+      _fraisCollecte = fraisCollecte;
       _detailPrix = bilan.detailPrixJson; // null si rien à justifier
     });
     return true;
@@ -313,6 +329,8 @@ class _CommandeDetailScreenState extends State<CommandeDetailScreen> {
         Uri.parse('${ApiConstants.commandes}/$id/fixer-prix').replace(
           queryParameters: {
             'prixPrestations': _montantTotal.toStringAsFixed(0),
+            if (_fraisCollecte > 0)
+              'prixCollecte': _fraisCollecte.toStringAsFixed(0),
             'acteurId': '${widget.prestataireId}',
             if (_detailPrix != null) 'detailPrix': _detailPrix!,
           },
@@ -320,9 +338,18 @@ class _CommandeDetailScreenState extends State<CommandeDetailScreen> {
         headers: headers,
       );
     } catch (_) {}
-  } else {
+    } else {
+    // Terminer — demander le paiement : le prestataire propose d'abord le frais de livraison à domicile
+    // (le client le voit avec sa question et choisit selon son budget)
+    if (statut == 'EN_COURS' &&
+        _prochainStep?['prochaine'] == 'ATTENTE_PAIEMENT') {
+      if (!mounted) return;
+      final pret = await FraisLivraisonDialog.proposer(context, commande: _cmd);
+      if (!pret || !mounted) return;
+    }
     setState(() => _loading = true);
   }
+
 
   // Appel unique /avancer — le backend navigue tout seul
   final url = '${ApiConstants.commandes}/$id/avancer'
@@ -404,6 +431,29 @@ class _CommandeDetailScreenState extends State<CommandeDetailScreen> {
   //   }
   // }
 
+
+    // Après un changement d'agent, le serveur a pu libérer l'ancien : on relit la liste (« Disponible » / « Occupé »).
+  Future<void> _rafraichirAgents() async {
+    try {
+      final token = await AuthStorage.getToken();
+      final res = await http.get(
+        Uri.parse('${ApiConstants.baseUrl}/agent/prestataire/${widget.prestataireId}'),
+        headers: {'Authorization': 'Bearer $token'},
+      );
+      if (res.statusCode != 200 || !mounted) return;
+      final donnees = jsonDecode(utf8.decode(res.bodyBytes));
+      if (donnees is! List) return;
+      setState(() {
+        _agents = donnees
+            .whereType<Map>()
+            .map((a) => Map<String, dynamic>.from(a))
+            .toList();
+      });
+    } catch (_) {
+      // La liste affichée reste celle qu'on avait : rien de grave.
+    }
+  }
+
   // ── Assigner un agent ─────────────────────────────────────────────────────
     Future<void> _assignerAgent(int agentId) async {
     var nomAgent = '';
@@ -422,10 +472,16 @@ class _CommandeDetailScreenState extends State<CommandeDetailScreen> {
     setState(() {
       _cmd['agentId'] = agentId;
       for (final a in _agents) {
-        if (a['id'] == agentId) a['disponible'] = false;
+                if (a['id'] == agentId) {
+          a['disponible'] = false;
+          a['disponibilite'] = false;
+        }
       }
     });
     _showSnack('Mission confiée ✓');
+  
+        _rafraichirAgents();
+    
   }
   // Future<void> _assignerAgentAncien(int agentId) async {
   //   final token = await AuthStorage.getToken();
@@ -568,6 +624,18 @@ class _CommandeDetailScreenState extends State<CommandeDetailScreen> {
               afficherRefus: true,
               espaceApres: 16,
             ),
+            // Livraison à domicile : choix du client, puis suivi de la livraison
+            LivraisonPrestataireCarte(
+              commandeId: (_cmd['id'] as num).toInt(),
+              espaceApres: 16,
+              onChange: _recharger,
+            ),
+            // Livraison à domicile : le prestataire clôture la commande après la confirmation du client
+            ClotureCommandeCarte(
+              commandeId: (_cmd['id'] as num).toInt(),
+              espaceApres: 16,
+              onChange: _recharger,
+            ),
             FichesCommandeCarte(
               commandeId: (_cmd['id'] as num).toInt(),
               role: FicheActeur.prestataire,
@@ -597,7 +665,7 @@ class _CommandeDetailScreenState extends State<CommandeDetailScreen> {
                 ),
               ),
               const SizedBox(height: 6),
-              Text('Si le client paie en ligne, la commande se clôture automatiquement.',
+              Text('Si le client paie en ligne, la suite démarre automatiquement !!.',
                   textAlign: TextAlign.center,
                   style: GoogleFonts.poppins(fontSize: 10, color: AppColors.textMuted)),
             ],
@@ -611,7 +679,27 @@ class _CommandeDetailScreenState extends State<CommandeDetailScreen> {
     );
   }
 
-    Future<void> _confirmerEspeces() async {
+
+// Relit la commande sur le serveur (statut, étape, choix de livraison…) sans quitter l'écran.
+  Future<void> _recharger() async {
+    try {
+      final token = await AuthStorage.getToken();
+      final rc = await http.get(
+        Uri.parse('${ApiConstants.commandes}/${_cmd['id']}'),
+        headers: {'Authorization': 'Bearer $token'},
+      );
+      if (rc.statusCode == 200 && mounted) {
+        final frais = jsonDecode(utf8.decode(rc.bodyBytes));
+        if (frais is Map<String, dynamic>) {
+          setState(() => _cmd = {..._cmd, ...frais});
+        }
+      }
+    } catch (_) {
+      // silencieux : l'écran garde ce qu'il affichait
+    }
+  }  
+
+  Future<void> _confirmerEspeces() async {
     setState(() => _loading = true);
     final id = _cmd['id'];
     final token = await AuthStorage.getToken();
@@ -641,17 +729,20 @@ class _CommandeDetailScreenState extends State<CommandeDetailScreen> {
         return;
       }
 
-      //  Mise à jour locale directe — même pattern que _assignerAgent()
-      setState(() {
-        _cmd = Map<String, dynamic>.from(_cmd)..['statut'] = 'CLOTUREE';
-        _loading = false;
-      });
-      _showSnack('Espèces confirmées ✓ Commande clôturée');
+       // Le serveur décide de la suite : commande clôturée (retrait) ou livraison à confier à un agent
+      await _recharger();
+      if (!mounted) return;
+      setState(() => _loading = false);
+      if (_cmd['statut'] == 'CLOTUREE') {
+        _showSnack('Espèces confirmées ✓ Commande clôturée');
+      } else {
+        _showSnack('Espèces confirmées ✓ Confiez maintenant la livraison à un agent');
+      }
     } catch (_) {
       setState(() => _loading = false);
       _showSnack('Connexion impossible', isError: true);
     }
-  }
+}
 
   // ── Carte progression ─
   Widget _buildProgressCard(String statut, String? ec) {
@@ -704,7 +795,7 @@ class _CommandeDetailScreenState extends State<CommandeDetailScreen> {
     );
   }
 
-  // ✅ Délègue à CommandeProgressBar (commande_progress_bar.dart)
+  //  Délègue à CommandeProgressBar (commande_progress_bar.dart)
   Widget _buildEtapesProgress() {
     return CommandeProgressBar(
       fullEtapes   : _fullEtapes,
@@ -1024,7 +1115,7 @@ class _CommandeDetailScreenState extends State<CommandeDetailScreen> {
   Widget _buildAgentTile(Map<String, dynamic> agent, bool isAssigne) {
     final nom = agent['nom'] as String? ?? 'Agent';
     final prenom = agent['prenom'] as String? ?? '';
-    final disponible = agent['disponible'] as bool? ?? true;
+        final disponible =(agent['disponibilite'] ?? agent['disponible']) as bool? ?? true;
     final initiales = '${nom.isNotEmpty ? nom[0] : ''}'
         '${prenom.isNotEmpty ? prenom[0] : ''}';
 
@@ -1082,6 +1173,9 @@ class _CommandeDetailScreenState extends State<CommandeDetailScreen> {
                 ]),
               ]),
         ),
+                BoutonAppelAgent(
+            telephone: agent['telephone']?.toString(),
+            nom: '$prenom $nom'.trim()),
         if (isAssigne)
           Container(
             padding:
@@ -1094,8 +1188,8 @@ class _CommandeDetailScreenState extends State<CommandeDetailScreen> {
                     fontSize: 10,
                     color: AppColors.red,
                     fontWeight: FontWeight.w600)),
-          )
-        else if (disponible)
+          ),
+        if (disponible)
           TextButton(
             onPressed: () => _assignerAgent(agent['id'] as int),
             style: TextButton.styleFrom(

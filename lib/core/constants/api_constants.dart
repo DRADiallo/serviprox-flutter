@@ -3,7 +3,7 @@ class ApiConstants {
   // 192.168.137.25 BUC4
   // Chrome (émulateur) → 192.168.1.30 zig cbre 
   // Samsung (physique) → '192.168.1.239' dakar chambre 
-  static const String _host = '192.168.137.25';
+  static const String _host = '10.158.100.252';
   //static const String _host = 'localhost';
 
   static const String baseUrl =
