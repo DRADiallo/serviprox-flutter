@@ -1,6 +1,6 @@
 // lib/features/client/client_detail_commande_screen.dart
 //
-// ✅ ARCHITECTURE THÈSE : Zero if(typeService), openEHR deux couches
+// ARCHITECTURE THÈSE : Zero if(typeService), openEHR deux couches
 // COUCHE 1 : CREE, CONFIRMEE, EN_COURS, ATTENTE_PAIEMENT, CLOTUREE, ANNULEE, LITIGE
 // COUCHE 2 : étapes OPAQUES dans etapesEffectives + etapeCourante (prestataire-defined)
 // EN_COURS + etapeCourante = position dans les étapes Couche 2
@@ -12,6 +12,9 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:memoireserviprox/core/widgets/contenu_declare.dart';
 import 'package:memoireserviprox/features/commande/constat_quantite.dart';
+import 'package:memoireserviprox/features/commande/frais_mission.dart';
+import 'package:memoireserviprox/features/commande/lieu_depot_carte.dart';
+import 'package:memoireserviprox/features/commande/livraison_client.dart';
 import 'package:memoireserviprox/features/commande/mission_commande_widget.dart';
 import 'package:memoireserviprox/features/fiches/fiche_modeles.dart';
 import 'package:memoireserviprox/features/fiches/fiches_commande_carte.dart';
@@ -187,9 +190,9 @@ class _ClientDetailCommandeScreenState
   //   }
   // }
 
-  // ════════════════════════════════════════════════════════════════════════════
+  // ══════
   // BUILD
-  // ════════════════════════════════════════════════════════════════════════════
+  // ═══════
   @override
   Widget build(BuildContext context) {
     if (_loading && _cmd.isEmpty) {
@@ -268,10 +271,11 @@ class _ClientDetailCommandeScreenState
                 role: FicheActeur.client,
                 espaceApres: 14,
               ),
-              
+
+             LieuDepotCarte(commande: _cmd, espaceApres: 14),
               _buildDetailCard(),
               const SizedBox(height: 14),
-              ContenuDeclareCard(texte: _cmd['descriptionColis']?.toString()),   // ← AJOUTE ICI
+              ContenuDeclareCard(texte: _cmd['descriptionColis']?.toString()),   //  AJOUT
               _buildActionZone(),
               const SizedBox(height: 20),
             ],
@@ -303,7 +307,7 @@ class _ClientDetailCommandeScreenState
     ]);
   }
 
-  // ── Barre de progression ───────────────────────────────────────────────────
+  // ── Barre de progression ───
   Widget _buildProgressBar() {
     final etapes = _etapes;
     final cur    = _currentIdx;
@@ -498,7 +502,9 @@ class _ClientDetailCommandeScreenState
           ]),
           const SizedBox(height: 8),
         ],
-        DetailConstatCard(commande: _cmd),   // ← explique l'ajustement du prix (libellés selon le service)
+        DetailConstatCard(commande: _cmd),   //  explique l'ajustement du prix (libellés selon le service)
+        FraisMissionRecap(commande: _cmd),   //  frais de collecte et de livraison
+              
         const Divider(height: 16, color: AppColors.border),
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
           Text("Total", style: GoogleFonts.poppins(
@@ -598,7 +604,7 @@ class _ClientDetailCommandeScreenState
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _infoBox(AppColors.greenLight, AppColors.green, Icons.check_circle,
-                "Commande clôturée ✅ Merci de votre confiance !"),
+                "Commande clôturée  Merci de votre confiance !"),
             if (_cmd['operateurPaiement'] != null) ...[
               const SizedBox(height: 8),
               _buildRecuPaiement(),

@@ -31,9 +31,9 @@ import 'package:memoireserviprox/core/constants/app_colors.dart';
 import 'package:memoireserviprox/core/services/auth_storage.dart';
 import 'package:memoireserviprox/features/agent/mission/mission_actions.dart';
 
-// ─────────────────────────────────────────────────────────────
+// ───────────
 // Le modèle
-// ─────────────────────────────────────────────────────────────
+// ───────────
 class PrealableBilan {
   final bool requis;
   final String? code;
@@ -300,9 +300,9 @@ class PrealableBilanControleur extends ChangeNotifier {
   }
 }
 
-// ─────────────────────────────────────────────────────────────
+// ────────────────────────────────────────────
 // L'affichage : carte d'état + bouton du bilan
-// ─────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────
 class PrealableBilanBloc extends StatelessWidget {
   const PrealableBilanBloc({
     super.key,

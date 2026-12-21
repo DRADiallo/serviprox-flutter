@@ -17,6 +17,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
+import 'package:memoireserviprox/features/prestataire/position_atelier_carte.dart';
 import 'dart:convert';
 
 import '../../core/constants/app_colors.dart';
@@ -453,6 +454,7 @@ class _ConfigurerServiceScreenV2State
           : Column(
               children: [
                 _buildZoneHeader(),
+                const PositionAtelierCarte(),
                 _buildTabBar(),
                 Expanded(
                   child: TabBarView(

@@ -25,7 +25,11 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:memoireserviprox/core/widgets/contenu_declare.dart';
+import 'package:memoireserviprox/features/commande/cloture_prestataire.dart';
+import 'package:memoireserviprox/features/commande/frais_mission.dart';
+import 'package:memoireserviprox/features/commande/livraison_client.dart';
 import 'package:memoireserviprox/features/commande/mission_commande_widget.dart';
+import 'package:memoireserviprox/features/commande/recu_paiement_carte.dart';
 import 'package:memoireserviprox/features/fiches/fiche_garde.dart';
 import 'package:memoireserviprox/features/fiches/fiche_modeles.dart';
 import 'package:memoireserviprox/features/fiches/fiches_commande_carte.dart';
@@ -35,6 +39,7 @@ import 'package:memoireserviprox/features/commande/bilan_constat_dialog.dart';
 import 'package:memoireserviprox/features/commande/constat_quantite.dart';
 import 'package:memoireserviprox/features/commande/date_heure_commande.dart';
 import 'package:memoireserviprox/features/prestataire/appel_agent.dart';
+import 'package:memoireserviprox/features/prestataire/prealable_bilan.dart';
 import '../../core/constants/api_constants.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/auth_storage.dart';
@@ -120,6 +125,15 @@ class _CommandeDetailScreenState extends State<CommandeDetailScreen> {
     // Récupérer le montant déjà fixé (si re-chargement de la commande)
     _montantTotal =
         ((_cmd['montantTotal'] ?? _cmd['montant']) as num?)?.toDouble() ?? 0.0;
+  }
+   
+    // Mission à terminer avant le bilan (ex. collecte à domicile) : le serveur décide.
+  late final PrealableBilanControleur _prealable = PrealableBilanControleur((_cmd['id'] as num).toInt());
+
+  @override
+  void dispose() {
+    _prealable.dispose();
+    super.dispose();
   }
 
   // ── Index dans _fullEtapes ────────────────────────────────────────────────
@@ -313,7 +327,16 @@ class _CommandeDetailScreenState extends State<CommandeDetailScreen> {
     if (_loading) return;  // ← AJOUTER CETTE LIGNE
     // New add ou ajout 
     if (!await FicheGarde.autorise(context, _cmd['id'], couleur: AppColors.green)) return;
-  
+
+    // Mission à terminer avant le bilan ? (lecture fraîche du serveur)
+    if ((_cmd['statut'] as String? ?? 'CREE') == 'CREE') {
+      final obstacle = await _prealable.obstacle();
+      if (obstacle != null) {
+        _showSnack(obstacle, isError: true);
+        return;
+      }
+    }
+
   final statut = _cmd['statut'] as String? ?? '';
   final id = _cmd['id'];
   final token = await AuthStorage.getToken();
@@ -479,8 +502,8 @@ class _CommandeDetailScreenState extends State<CommandeDetailScreen> {
       }
     });
     _showSnack('Mission confiée ✓');
-  
-        _rafraichirAgents();
+      _prealable.charger();
+      _rafraichirAgents();
     
   }
   // Future<void> _assignerAgentAncien(int agentId) async {
@@ -636,6 +659,11 @@ class _CommandeDetailScreenState extends State<CommandeDetailScreen> {
               espaceApres: 16,
               onChange: _recharger,
             ),
+            RecuPaiementCarte(
+              commande: _cmd,
+              espaceApres: 16,
+              onChange: _recharger,
+            ),
             FichesCommandeCarte(
               commandeId: (_cmd['id'] as num).toInt(),
               role: FicheActeur.prestataire,
@@ -671,7 +699,11 @@ class _CommandeDetailScreenState extends State<CommandeDetailScreen> {
             ],
 
             // ── Bouton action ───
-            if (canAdvance) _buildActionButton(),
+              PrealableBilanBloc(
+              controleur: _prealable,
+              statutCree: statut == 'CREE',
+              boutonHabituel: canAdvance ? _buildActionButton() : null,
+            ),
             const SizedBox(height: 20),
           ],
         ),

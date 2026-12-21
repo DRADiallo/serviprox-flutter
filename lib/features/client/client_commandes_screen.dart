@@ -342,7 +342,7 @@ VoidCallback? _fcmListener;
               Navigator.pop(context);
               _confirmerReception(commandeId);
             },
-            child: Text("✅ Tout est bon !",
+            child: Text(" Tout est bon !",
               style: GoogleFonts.poppins(
                 fontSize: 13,
                 fontWeight: FontWeight.w600)),
@@ -1085,7 +1085,7 @@ VoidCallback? _fcmListener;
                       icon: const Icon(
                         Icons.check, size: 14),
                       label: Text(
-                        "✅ Accepter le prix",
+                        " Accepter le prix",
                         style: GoogleFonts.poppins(
                           fontSize: 11,
                           fontWeight: FontWeight.w600)),
@@ -1331,7 +1331,7 @@ VoidCallback? _fcmListener;
                         ),
                       ),
                       Text(
-                        "${(cmd['montantTotal'] ?? 0).toInt()} FCFA ✅",
+                        "${(cmd['montantTotal'] ?? 0).toInt()} FCFA ",
                         style: GoogleFonts.poppins(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
@@ -1445,7 +1445,7 @@ VoidCallback? _fcmListener;
                 Icons.check_circle_outline,
                 size: 16),
               label: Text(
-                "✅ Tout est bon !",
+                " Tout est bon !",
                 style: GoogleFonts.poppins(
                   fontSize: 12,
                   fontWeight: FontWeight.w600)),
@@ -2424,7 +2424,7 @@ Widget _modeBtn(
 String _getLabelType(String type) {
   switch (type) {
     case 'COLLECTE_CLIENT':      return "📦 Collecte";
-    case 'RECEPTION_PRESTATAIRE': return "🏪 Réception"; // ← plus "pressing"
+    case 'RECEPTION_PRESTATAIRE': return "🏪 Réception"; // ←plus "pressing"
     case 'LIVRAISON_CLIENT':     return "🚚 Livraison";
     case 'AVANT_INTERVENTION':   return "📸 Avant";
     case 'APRES_INTERVENTION':   return " Après";

@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
+import 'package:memoireserviprox/features/carte/carte_prestataire_screen.dart';
 import 'package:memoireserviprox/features/commande/nouvelle_commande_screen.dart';
 
 import '../../core/constants/app_colors.dart';
@@ -476,20 +477,30 @@ class _FichePrestataireScreenState
         _card(
           child: Column(
             children: [
-              _infoRow(Icons.location_on_outlined,
-                  _str('adresse').isNotEmpty
-                      ? _str('adresse')
-                      : '${_str('zoneCouverture')} · Sénégal'),
+              LigneInfoCliquable(
+                icon: Icons.location_on_outlined,
+                text: _str('adresse').isNotEmpty
+                    ? _str('adresse')
+                    : '${_str('zoneCouverture')} · Sénégal',
+                actionIcon: Icons.map_outlined,
+                onTap: () => ouvrirCartePrestataire(context, _p),
+              ),
               const Divider(height: 1, color: AppColors.border),
               _infoRow(Icons.access_time_outlined,
                   _str('horairesResume').isNotEmpty
                       ? _str('horairesResume')
                       : 'Horaires non renseignés'),
               const Divider(height: 1, color: AppColors.border),
-              _infoRow(Icons.phone_outlined,
-                  _str('telephone').isNotEmpty
-                      ? _str('telephone')
-                      : 'Non renseigné'),
+              LigneInfoCliquable(
+                icon: Icons.phone_outlined,
+                text: _str('telephone').isNotEmpty
+                    ? _str('telephone')
+                    : 'Non renseigné',
+                actionIcon: Icons.call,
+                onTap: _str('telephone').isNotEmpty
+                    ? () => appelerPrestataire(context, _str('telephone'))
+                    : null,
+              ),
             ],
           ),
         ),

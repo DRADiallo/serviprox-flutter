@@ -1,6 +1,6 @@
 // lib/features/prestataire/prestataire_commandes_screen.dart
 //
-// ✅ ARCHITECTURE THÈSE : Zero if(typeService), openEHR deux couches
+// ARCHITECTURE THÈSE : Zero if(typeService), openEHR deux couches
 // COUCHE 1 : CREE, CONFIRMEE, EN_COURS, ATTENTE_PAIEMENT, CLOTUREE, ANNULEE, LITIGE
 // COUCHE 2 : étapes OPAQUES dans etapesEffectives (noms définis par le prestataire)
 // EN_COURS + etapeCourante = position dans les étapes Couche 2
@@ -13,6 +13,8 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:memoireserviprox/features/fiches/fiche_garde.dart';
+import 'package:memoireserviprox/features/prestataire/filtres_commandes.dart';
+import 'package:memoireserviprox/features/prestataire/prealable_bilan.dart';
 import '../../core/constants/api_constants.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/auth_storage.dart';
@@ -177,8 +179,13 @@ class _PrestataireCommandesScreenState
       // La plus récente en haut : le numéro d'une commande grandit avec le temps
       list.sort((a, b) =>
           ((b['id'] as num?) ?? 0).compareTo((a['id'] as num?) ?? 0));
-      if (triggerSetState) {
-        if (mounted) setState(() { _commandes = list; });
+            // Toujours redessiner : sans setState, la liste restait perimee jusqu'a la prochaine image.
+      // Et si l'etat choisi n'a plus aucune commande, on revient a "Toutes".
+      if (mounted) {
+        setState(() {
+          _commandes = list;
+          _filtreActif = FiltresCommandes.valide(_filtreActif, list);
+        });
       } else {
         _commandes = list;
       }
@@ -247,8 +254,30 @@ class _PrestataireCommandesScreenState
 
   // ── PUT /api/commande/{id}/statut ────────────────────────────────────────
   Future<void> _avancerStatut(Map<String, dynamic> cmd) async {
+    // final nextStep = _getNextStep(cmd);
+    // if (nextStep == null) return;
     final nextStep = _getNextStep(cmd);
     if (nextStep == null) return;
+
+    // Mission à terminer avant le bilan ? (ex. collecte à domicile) → on ouvre le détail
+    if ((cmd['statut'] as String? ?? 'CREE') == 'CREE') {
+      final prealable = await PrealableBilanApi.lire((cmd['id'] as num).toInt());
+      if (prealable != null && prealable.bloque) {
+        _showSnack(prealable.message ?? "Le bilan n'est pas encore possible.", isError: true);
+        _ouvrirDetail(cmd);
+        return;
+      }
+    }
+
+    // Mission à terminer avant le bilan ? (ex. collecte à domicile) → on ouvre le détail
+    if ((cmd['statut'] as String? ?? 'CREE') == 'CREE') {
+      final prealable = await PrealableBilanApi.lire((cmd['id'] as num).toInt());
+      if (prealable != null && prealable.bloque) {
+        _showSnack(prealable.message ?? "Le bilan n'est pas encore possible.", isError: true);
+        _ouvrirDetail(cmd);
+        return;
+      }
+    }
     final id = cmd['id'];
     final token = await AuthStorage.getToken();
 
@@ -355,11 +384,13 @@ class _PrestataireCommandesScreenState
   List<Map<String, dynamic>> get _commandesFiltrees {
     if (_filtreActif == 'Toutes') return _commandes;
     switch (_filtreActif) {
+      case 'En attente':return _commandes.where((c) =>
+          c['statut'] == 'CREE' || c['statut'] == 'CONFIRMEE').toList();
       case 'Créées':    return _commandes.where((c) => c['statut'] == 'CREE').toList();
       case 'Confirmées':return _commandes.where((c) => c['statut'] == 'CONFIRMEE').toList();
       case 'En cours':  return _commandes.where((c) => c['statut'] == 'EN_COURS').toList();
-      case 'Clôturées': return _commandes.where((c) =>
-          c['statut'] == 'CLOTUREE' || c['statut'] == 'ATTENTE_PAIEMENT').toList();
+      case 'Paiement':  return _commandes.where((c) => c['statut'] == 'ATTENTE_PAIEMENT').toList();
+      case 'Clôturées': return _commandes.where((c) => c['statut'] == 'CLOTUREE').toList();
       default: return _commandes;
     }
   }
@@ -515,9 +546,9 @@ class _PrestataireCommandesScreenState
     }
   }
 
-  // ════════════════════════════════════════════════════════════════════════
+  // ═══════════════════
   //  BUILD
-  // ════════════════════════════════════════════════════════════════════════
+  // ═══════════════════
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -544,8 +575,12 @@ class _PrestataireCommandesScreenState
           : _error != null
               ? _buildError()
               : Column(children: [
-                  _buildStats(),
-                  _buildFiltres(),
+                _buildStats(),
+                BarreFiltresCommandes(
+                    filtres: FiltresCommandes.disponibles(_commandes),
+                    actif: _filtreActif,
+                    onChoisir: (cle) => setState(() => _filtreActif = cle),
+                ),
                   Expanded(child: _buildListe()),
                 ]),
     );
@@ -581,40 +616,53 @@ class _PrestataireCommandesScreenState
   );
 
   // ── Statistiques ─────────────────────────────────────────────────────────
-  Widget _buildStats() {
+    Widget _buildStats() {
     return Container(
       color: AppColors.green,
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
       child: Row(children: [
         _statBadge('En attente',
             _countByStatut('CREE') + _countByStatut('CONFIRMEE'),
-            AppColors.amberLight, AppColors.amber),
+            AppColors.amberLight, AppColors.amber, 'En attente'),
         const SizedBox(width: 8),
         _statBadge('En cours', _countByStatut('EN_COURS'),
-            const Color(0xFFFFF3E0), AppColors.amber),
+            const Color(0xFFFFF3E0), AppColors.amber, 'En cours'),
         const SizedBox(width: 8),
         _statBadge('Paiement', _countByStatut('ATTENTE_PAIEMENT'),
-            const Color(0xFFFFF8F0), Colors.orange),
+            const Color(0xFFFFF8F0), Colors.orange, 'Paiement'),
         const SizedBox(width: 8),
         _statBadge('Clôturées', _countByStatut('CLOTUREE'),
-            AppColors.greenLight, AppColors.green),
+            AppColors.greenLight, AppColors.green, 'Clôturées'),
       ]),
     );
   }
 
-  Widget _statBadge(String label, int count, Color bg, Color fg) => Expanded(
-    child: Container(
-      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-      decoration: BoxDecoration(
-          color: bg, borderRadius: BorderRadius.circular(10)),
-      child: Column(children: [
-        Text('$count', style: GoogleFonts.poppins(
-            fontSize: 20, fontWeight: FontWeight.w700, color: fg)),
-        Text(label, style: GoogleFonts.poppins(fontSize: 10, color: fg),
-            textAlign: TextAlign.center),
-      ]),
-    ),
-  );
+  /// Un compteur qui sert aussi de bouton : un clic affiche les commandes de ce type
+  /// (contour blanc tant qu'il est actif) ; un second clic revient a "Toutes".
+  Widget _statBadge(String label, int count, Color bg, Color fg, String filtre) {
+    final actif = _filtreActif == filtre;
+    return Expanded(
+      child: GestureDetector(
+        onTap: () => setState(() => _filtreActif = actif ? 'Toutes' : filtre),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+                color: actif ? Colors.white : Colors.transparent, width: 2),
+          ),
+          child: Column(children: [
+            Text('$count', style: GoogleFonts.poppins(
+                fontSize: 20, fontWeight: FontWeight.w700, color: fg)),
+            Text(label, style: GoogleFonts.poppins(fontSize: 10, color: fg),
+                textAlign: TextAlign.center),
+          ]),
+        ),
+      ),
+    );
+  }
 
   // ── Chips de filtre ───────────────────────────────────────────────────────
   Widget _buildFiltres() => Container(
@@ -653,7 +701,7 @@ class _PrestataireCommandesScreenState
 
   // ── Liste commandes ───────────────────────────────────────────────────────
   Widget _buildListe() {
-    final liste = _commandesFiltrees;
+    final liste = FiltresCommandes.filtrer(_commandes, _filtreActif);
     if (liste.isEmpty) {
       return Center(child: Column(
           mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -683,7 +731,8 @@ class _PrestataireCommandesScreenState
     final total = etapes.length + 4; // CREE+CONFIRMEE+étapes+ATTENTE_PAIEMENT+CLOTUREE
     final nextStep = _getNextStep(cmd);
     final canAdvance = nextStep != null;
-    final devisEnAttente = cmd['devisEnAttente'] == true;
+    final devisEnAttente = cmd['devisEnAttente'] == true &&
+        statut != 'CLOTUREE' && statut != 'ANNULEE';
     final isAttentePaiement = statut == 'ATTENTE_PAIEMENT';
 
     // return GestureDetector(
@@ -697,7 +746,7 @@ class _PrestataireCommandesScreenState
     //           color: Colors.black.withOpacity(0.06),
     //           blurRadius: 8, offset: const Offset(0, 2))],
     //     ),
-    // ✅ PAR (Material + InkWell) :
+    //  PAR (Material + InkWell) :
   return Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: Material(

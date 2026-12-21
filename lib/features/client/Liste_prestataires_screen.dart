@@ -59,7 +59,7 @@ class _ListePrestatairesScreenState extends State<ListePrestatairesScreen> {
     super.dispose();
   }
 
-  // ✅ CORRECTIF 1 : JWT auth header ajouté ─────────────────
+  //  CORRECTIF 1 : JWT auth header ajouté ─────────────────
   Future<void> _loadPrestataires() async {
     setState(() { _loading = true; _error = null; });
     try {
@@ -354,7 +354,7 @@ class _ListePrestatairesScreenState extends State<ListePrestatairesScreen> {
           ),
         ],
       ),
-      // ✅ CORRECTIF 2a : MaterialPageRoute au lieu de pushNamed ─
+      //  CORRECTIF 2a : MaterialPageRoute au lieu de pushNamed ─
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: () => Navigator.push(
@@ -547,7 +547,7 @@ class _ListePrestatairesScreenState extends State<ListePrestatairesScreen> {
                     ),
                   ),
                   const Spacer(),
-                  // ✅ CORRECTIF 2b : même fix sur le bouton "Voir →" ─
+                  //  CORRECTIF 2b : même fix sur le bouton "Voir →" ─
                   TextButton(
                     onPressed: () => Navigator.push(
                       context,

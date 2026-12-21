@@ -806,7 +806,7 @@ class _BilanConstatContenuState extends State<_BilanConstatContenu> {
     );
   }
 
-  Widget _ligneFrais(String libelle, double montant) {
+  
 
   Widget _ligneFrais(String libelle, double montant) {
     return Row(children: [
