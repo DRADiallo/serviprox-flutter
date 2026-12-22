@@ -1,4 +1,4 @@
-// ═══════════════════════════════════════════════════════
+// ============================================================
 // PrestataireHomeScreen.dart
 //
 // RÔLE : Tableau de bord principal du prestataire
@@ -10,7 +10,7 @@
 //
 // Données chargées depuis AuthStorage + API backend
 // SÉCURITÉ : JWT Bearer token sur TOUS les appels HTTP
-// ═══════════════════════════════════════════════════════
+// ============================================================
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -26,6 +26,7 @@ import 'prestataire_statistiques_screen.dart';
 import 'parametres_screen.dart';
 import 'ConfigurerServiceScreen.dart';
 import 'vitrine_service_screen.dart';
+import 'deconnexion_prestataire.dart';
 
 class PrestataireHomeScreen extends StatefulWidget {
   const PrestataireHomeScreen({super.key});
@@ -38,10 +39,10 @@ class PrestataireHomeScreen extends StatefulWidget {
 class _PrestataireHomeScreenState
     extends State<PrestataireHomeScreen> {
 
-  // ── Onglet actif ──────────────────────────────────
+  // ── Onglet actif ===================
   int _selectedIndex = 0;
 
-  // ── Données utilisateur ───────────────────────────
+  // ── Données utilisateur ===========
   String _prenom      = '';
   String _nom         = '';
   String _email       = '';
@@ -59,7 +60,7 @@ class _PrestataireHomeScreenState
   int    _terminees         = 0;
   int    _nouvelles         = 0;
 
-  // ── Chargement ────────────────────────────────────
+  // ── Chargement =====================
   bool   _isLoading   = true;
 
   @override
@@ -68,9 +69,9 @@ class _PrestataireHomeScreenState
     _loadData();
   }
 
-  // ─────────────────────────────────────────────────
+  // ============================================================
   // CHARGEMENT PRINCIPAL
-  // ─────────────────────────────────────────────────
+  // ============================================================
   Future<void> _loadData() async {
     setState(() => _isLoading = true);
 
@@ -107,9 +108,9 @@ class _PrestataireHomeScreenState
     if (mounted) setState(() => _isLoading = false);
   }
 
-  // ─────────────────────────────────────────────────
+  // ============================================================
   // CONFIG PRESTATAIRE  —  GET /api/prestataire/config/{id}
-  // ─────────────────────────────────────────────────
+  //============================================================
   Future<void> _loadConfig(String token) async {
     if (_userId == 0) return;
     try {
@@ -143,9 +144,9 @@ class _PrestataireHomeScreenState
     }
   }
 
-  // ─────────────────────────────────────────────────
+  // ============================================================
   // COMMANDES  —  GET /api/commande/prestataire/{id}
-  // ─────────────────────────────────────────────────
+  // ============================================================
   Future<void> _loadCommandes(String token) async {
     if (_userId == 0) return;
     try {
@@ -182,10 +183,10 @@ class _PrestataireHomeScreenState
     } catch (_) {}
   }
 
-  // ─────────────────────────────────────────────────
+  // ============================================================
   // TOGGLE DISPONIBILITÉ
   // PUT /api/prestataire/config/{id}/disponibilite
-  // ─────────────────────────────────────────────────
+  // ============================================================
   Future<void> _toggleDisponibilite(bool value) async {
     final token = await AuthStorage.getToken();
     if (token == null) return;
@@ -231,16 +232,16 @@ class _PrestataireHomeScreenState
     );
   }
 
-  // ─────────────────────────────────────────────────
+  // ============================================================
   // INITIALES (pour l'avatar)
-  // ─────────────────────────────────────────────────
+  // ============================================================
   String get _initiales {
     final p = _prenom.isNotEmpty ? _prenom[0].toUpperCase() : '';
     final n = _nom.isNotEmpty    ? _nom[0].toUpperCase()    : '';
     return '$p$n'.isEmpty ? '?' : '$p$n';
   }
 
-  // ─────────────────────────────────────────────────
+  // ============================================================
   // LABEL TYPE SERVICE
   // ─────────────────────────────────────────────────
   String get _labelTypeService {
@@ -251,13 +252,13 @@ class _PrestataireHomeScreenState
       case 'plomberie':   return '🔧 Plomberie';
       case 'electricite': return '⚡ Électricité';
       case 'maconnerie':  return '🏗️ Maçonnerie';
-      case 'peinture':    return '🎨 Peinture';
+      case 'peinture':    return ' Peinture';
       default:
         return _typeService.isEmpty ? '⚙️ Service' : _typeService;
     }
   }
 
-  // ─────────────────────────────────────────────────
+  // ============================================================
   // ÉCRANS DE NAVIGATION
   // ─────────────────────────────────────────────────
   // List<Widget> get _screens => [
@@ -397,9 +398,9 @@ class _PrestataireHomeScreenState
     );
   }
 
-  // ─────────────────────────────────────────────────
+  // ============================================================
   // DRAWER
-  // ─────────────────────────────────────────────────
+  // ============================================================
   Widget _buildDrawer() {
     return Drawer(
       backgroundColor: Colors.white,
@@ -580,7 +581,7 @@ class _PrestataireHomeScreenState
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              onTap: _logout,
+              onTap: () => confirmerDeconnexionPrestataire(context),
             ),
           ),
           const SizedBox(height: 16),

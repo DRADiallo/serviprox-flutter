@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../../core/constants/app_colors.dart';
 //import '../../core/controllers/settings.dart';
 import '../../core/services/auth_storage.dart';
+import 'deconnexion_prestataire.dart';
 
 class ParametresScreen extends StatelessWidget {
   const ParametresScreen({super.key});
@@ -41,7 +42,7 @@ class ParametresScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
 
-            // ─── APPARENCE ──────────────────────────────────
+            // ─── APPARENCE ====================================
             const _SectionTitle("APPARENCE"),
             const SizedBox(height: 8),
             _Card(
@@ -77,7 +78,7 @@ class ParametresScreen extends StatelessWidget {
 
             const SizedBox(height: 24),
 
-            // ─── LANGUE ─────────────────────────────────────
+            // ─── LANGUE 
             const _SectionTitle("LANGUE"),
             const SizedBox(height: 8),
             _Card(
@@ -110,7 +111,7 @@ class ParametresScreen extends StatelessWidget {
 
             const SizedBox(height: 24),
 
-            // ─── NOTIFICATIONS ───────────────────────────────
+            // ─── NOTIFICATIONS ============================
             const _SectionTitle("NOTIFICATIONS"),
             const SizedBox(height: 8),
             _Card(
@@ -185,7 +186,7 @@ class ParametresScreen extends StatelessWidget {
 
             const SizedBox(height: 24),
 
-            // ─── COMPTE ──────────────────────────────────────
+            // ─── COMPTE =============================
             const _SectionTitle("COMPTE"),
             const SizedBox(height: 8),
             _Card(
@@ -218,14 +219,14 @@ class ParametresScreen extends StatelessWidget {
                   ),
                   trailing: const Icon(Icons.chevron_right,
                       color: AppColors.red, size: 20),
-                  onTap: () => _confirmLogout(context),
+                  onTap: () => confirmerDeconnexionPrestataire(context),
                 ),
               ],
             ),
 
             const SizedBox(height: 24),
 
-            // ─── À PROPOS ────────────────────────────────────
+            // ─── À PROPOS =================================
             const _SectionTitle("À PROPOS"),
             const SizedBox(height: 8),
             _Card(
@@ -265,7 +266,7 @@ class ParametresScreen extends StatelessWidget {
                     child: const Icon(Icons.location_on_outlined,
                         color: AppColors.primary, size: 20),
                   ),
-                  title: Text("ServiProx",
+                  title: Text("ServiceProx",
                       style: GoogleFonts.poppins(
                           fontSize: 14, fontWeight: FontWeight.w500,
                           color: AppColors.textPrimary)),
@@ -287,7 +288,7 @@ class ParametresScreen extends StatelessWidget {
                     child: const Icon(Icons.school_outlined,
                         color: AppColors.amber, size: 20),
                   ),
-                  title: Text("Mémoire M2 GL",
+                  title: Text("Ley Balla M GL UASZ",
                       style: GoogleFonts.poppins(
                           fontSize: 14, fontWeight: FontWeight.w500,
                           color: AppColors.textPrimary)),

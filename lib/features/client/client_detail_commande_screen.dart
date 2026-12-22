@@ -18,6 +18,7 @@ import 'package:memoireserviprox/features/commande/livraison_client.dart';
 import 'package:memoireserviprox/features/commande/mission_commande_widget.dart';
 import 'package:memoireserviprox/features/fiches/fiche_modeles.dart';
 import 'package:memoireserviprox/features/fiches/fiches_commande_carte.dart';
+import 'package:memoireserviprox/features/client/evaluations_client_screen.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/api_constants.dart';
@@ -285,7 +286,7 @@ class _ClientDetailCommandeScreenState
     );
   }
 
-  // ── Statut + Prestataire ───────────────────────────────────────────────────
+  // ── Statut + Prestataire ==============================================================
   Widget _buildStatutRow(String nomPrest) {
     final cfg = _getStatutBadge(_statut);
     return Row(children: [
@@ -391,7 +392,7 @@ class _ClientDetailCommandeScreenState
     );
   }
 
-  // ── Agent ──────────────────────────────────────────────────────────────────
+  // ── Agent ==================================================================
   Widget _buildAgentCard() {
     final nom  = _cmd['nomAgentCollecte']       as String? ?? '';
     final note = _cmd['noteAgent']              as double? ?? 0.0;
@@ -444,7 +445,7 @@ class _ClientDetailCommandeScreenState
     );
   }
 
-  // ── Détail commande ────────────────────────────────────────────────────────
+  // ── Détail commande ========================================================
   Widget _buildDetailCard() {
     final lignes  = ConstatQuantite.lignesEffectives(_cmd);
     final montant = (_cmd['montantTotal'] as num?)?.toInt() ?? 0;
@@ -609,6 +610,7 @@ class _ClientDetailCommandeScreenState
               const SizedBox(height: 8),
               _buildRecuPaiement(),
             ],
+            BoutonNoterCommande(commande: _cmd),
           ],
         );
 

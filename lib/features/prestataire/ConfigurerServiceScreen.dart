@@ -441,9 +441,9 @@ class _ConfigurerServiceScreenV2State
     );
   }
 
-  // ─────────────────────────────────────────────────
+  // ────────
   // BUILD
-  // ─────────────────────────────────────────────────
+  // ────────
   @override
   Widget build(BuildContext context) {
     return Scaffold(

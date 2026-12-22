@@ -1,4 +1,4 @@
-// ═══════════════════════════════════════════════════════
+// ================================================
 // auth_storage.dart
 //
 // RÔLE : Gérer le stockage local du token JWT
@@ -7,13 +7,13 @@
 // SharedPreferences = stockage clé-valeur sur le téléphone
 // → Comme une Map<String, String> qui persiste
 //   même après fermeture de l'app
-// ═══════════════════════════════════════════════════════
+// =======================================================
 
 import 'package:shared_preferences/shared_preferences.dart';
 
 class AuthStorage {
 
-  // ── Clés de stockage ──────────────────────────────
+  // ── Clés de stockage =============================
   static const String _keyToken       = 'token';
   static const String _keyUserId      = 'userId';
   static const String _keyNom         = 'nom';
@@ -23,7 +23,7 @@ class AuthStorage {
   static const String _keyAdresse     = 'adresse';
   static const String _keyTypeService = 'typeService'; // ← AJOUT
 
-  // ── SAUVEGARDER après login/inscription ──────────
+  // ── SAUVEGARDER après login/inscription =================
   static Future<void> saveUserData({
     required String token,
     required int userId,
@@ -41,7 +41,7 @@ class AuthStorage {
     await prefs.setString(_keyRole,   role);
   }
 
-  // ── LIRE les données stockées ─────────────────────
+  // ── LIRE les données stockées =========================
   static Future<String?> getToken() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString(_keyToken);
@@ -72,7 +72,7 @@ class AuthStorage {
     return prefs.getString(_keyRole) ?? '';
   }
 
-  // ── ADRESSE ───────────────────────────────────────
+  // ── ADRESSE ===============================================
   static Future<void> saveAdresse(String adresse) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyAdresse, adresse);
@@ -83,7 +83,7 @@ class AuthStorage {
     return prefs.getString(_keyAdresse) ?? 'Dakar, Sénégal';
   }
 
-  // ── TYPE SERVICE (Prestataire) ────────────────────
+  // ── TYPE SERVICE (Prestataire) =========================
   // Sauvegardé après login ou config initiale
   // Utilisé pour afficher le badge dans PrestataireHomeScreen
   static Future<void> saveTypeService(String typeService) async {
@@ -96,15 +96,35 @@ class AuthStorage {
     return prefs.getString(_keyTypeService) ?? '';
   }
 
-  // ── VÉRIFIER si connecté ──────────────────────────
+  // ── VÉRIFIER si connecté ================================
   static Future<bool> isLoggedIn() async {
     final token = await getToken();
     return token != null && token.isNotEmpty;
   }
 
-  // ── DÉCONNEXION ───────────────────────────────────
-  static Future<void> logout() async {
+  // ── DÉCONNEXION =============================================
+    static Future<void> logout() async {
     final prefs = await SharedPreferences.getInstance();
+    // Les reglages d'affichage survivent a la deconnexion
+    final gardes = <String, Object>{};
+    for (final cle in const ['pref_theme', 'pref_lang', 'pref_notif', 'pref_echelle_texte']) {
+      final valeur = prefs.get(cle);
+      if (valeur != null) {
+        gardes[cle] = valeur;
+      }
+    }
     await prefs.clear();
+    for (final entree in gardes.entries) {
+      final valeur = entree.value;
+      if (valeur is String) {
+        await prefs.setString(entree.key, valeur);
+      } else if (valeur is bool) {
+        await prefs.setBool(entree.key, valeur);
+      } else if (valeur is double) {
+        await prefs.setDouble(entree.key, valeur);
+      } else if (valeur is int) {
+        await prefs.setInt(entree.key, valeur);
+      }
+    }
   }
 }

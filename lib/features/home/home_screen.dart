@@ -8,6 +8,10 @@ import 'package:memoireserviprox/features/auth/login_screen.dart';
 import 'package:memoireserviprox/features/client/Liste_prestataires_screen.dart';
 import 'package:memoireserviprox/features/client/client_commandes_screen.dart';
 import 'package:memoireserviprox/features/pressing/pressing_screen.dart';
+import 'package:memoireserviprox/features/client/menu_client_drawer.dart';
+import 'package:memoireserviprox/features/client/notifications_client_screen.dart';
+import 'package:memoireserviprox/features/client/profil_client_screen.dart';
+
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/api_constants.dart';
 // AuthStorage = gère le token JWT en local (SharedPreferences)
@@ -48,9 +52,9 @@ class _HomeScreenState extends State<HomeScreen> {
   // const = créées une seule fois, jamais recréées
   final List<Widget> _pages = const [
     _HomeContent(),
-     ClientCommandesScreen(),
-    _NotifsPage(),
-    _ProfilPage(),
+    ClientCommandesScreen(),
+    NotificationsClientScreen(),
+    ProfilClientScreen(),
   ];
 
   @override
@@ -58,7 +62,11 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       // drawer = menu latéral (s'ouvre depuis la gauche)
-      drawer: _buildDrawer(context),
+      // drawer: _buildDrawer(context),
+      drawer: MenuClientDrawer(
+        ongletActif: _currentIndex,
+        onOnglet: (i) => setState(() => _currentIndex = i),
+      ),
       // body = contenu principal → change selon l'index
       body: _pages[_currentIndex],
       // NavigationBar = barre de navigation Material 3
@@ -339,7 +347,7 @@ class _HomeContentState extends State<_HomeContent> {
 
   String _nomComplet = '';         // Nom complet utilisateur connecté
   String _adresse = ''; // Adresse affichée
-  bool _hasNotif  = true;         // Badge rouge sur la cloche
+  bool _hasNotif  = false;         // Badge rouge sur la cloche
 
   // _searchController = contrôle le TextField de recherche
   final _searchController = TextEditingController();
@@ -375,7 +383,7 @@ class _HomeContentState extends State<_HomeContent> {
   // false = afficher les cartes de services
   bool _isLoadingServices = true;
 
-  // ── initState ────────────────────────────────────────
+  // ── initState ========================================
   // Appelée UNE SEULE FOIS à la création du widget
   // → Idéal pour charger les données initiales
   @override
@@ -386,9 +394,13 @@ class _HomeContentState extends State<_HomeContent> {
     _loadUserData();
     _loadPrestataires();
     _loadServices();
+    // Pastille rouge de la cloche : seulement s'il y a des notifications non lues
+    synchroniserPastilleCloche((v) {
+      if (mounted) setState(() => _hasNotif = v);
+    });
   }
 
-  // ── dispose ─────────────────────────────────────────
+  // ── dispose =============================================
   @override
   void dispose() {
   // ← AJOUT
@@ -482,7 +494,7 @@ class _HomeContentState extends State<_HomeContent> {
     }
   }
 
-  // ── Charger les services depuis l'API ─────────────────
+  // ── Charger les services depuis l'API ===================
   // GET /api/service-config/actifs
   //
   // PRINCIPE openEHR CENTRAL :
@@ -492,10 +504,10 @@ class _HomeContentState extends State<_HomeContent> {
   // SANS modifier une seule ligne de code Flutter !
   Future<void> _loadServices() async {
     try {
-      final token = await AuthStorage.getToken();          // ← AJOUT JWT
+      final token = await AuthStorage.getToken();          //  AJOUT JWT
       final response = await http.get(
         Uri.parse(ApiConstants.servicesActifs),
-        headers: {'Authorization': 'Bearer $token'},       // ← AJOUT JWT
+        headers: {'Authorization': 'Bearer $token'},       // AJOUT JWT
       );
 
       if (response.statusCode == 200) {
@@ -523,7 +535,7 @@ class _HomeContentState extends State<_HomeContent> {
     }
   }
 
-  // ── Services par défaut si API indisponible ───────────
+  // ── Services par défaut si API indisponible =============
   // Fallback = plan B si le réseau est coupé
   // Garantit que l'app fonctionne même hors ligne
   void _setDefaultServices() {
@@ -548,7 +560,7 @@ class _HomeContentState extends State<_HomeContent> {
     }
   }
 
-  // ── Configuration visuelle par type de service ────────
+  // ── Configuration visuelle par type de service ============
   // Retourne un Map avec couleur, emoji, description...
   // selon le type de service reçu de l'API
   //
@@ -640,12 +652,12 @@ class _HomeContentState extends State<_HomeContent> {
   }
 }
 
-  // ══════════════════════════════════════════════════════
+  // ===================================================
   // BUILD — Construction de l'interface
   //
   // build() est appelé à chaque setState()
   // Structure : Column(header bleu + body blanc)
-  // ══════════════════════════════════════════════════════
+  // =====================================================
   @override
   Widget build(BuildContext context) {
     // Column = disposition verticale
@@ -654,7 +666,7 @@ class _HomeContentState extends State<_HomeContent> {
     return Column(
       children: [
 
-        // ══ HEADER BLEU ════════════════════════════════
+        // ══ HEADER BLEU ==========================
         // Container avec couleur = boîte colorée pleine
         Container(
           color: AppColors.primary,
@@ -711,9 +723,11 @@ class _HomeContentState extends State<_HomeContent> {
                       Stack(
                         children: [
                           GestureDetector(
-                            onTap: () => setState(
-                              // Marquer les notifs comme lues
-                              () => _hasNotif = false),
+                              onTap: () => ouvrirNotificationsDepuisCloche(
+                                context,
+                                (v) {
+                                  if (mounted) setState(() => _hasNotif = v);
+                                }),
                             child: Container(
                               width: 36, height: 36,
                               decoration: BoxDecoration(
@@ -1080,16 +1094,16 @@ class _HomeContentState extends State<_HomeContent> {
     );
   }
 
-  // ════════════════════════════════════════════════════
+  // ----------------------------------------------------
   // WIDGETS RÉUTILISABLES (Helper Widgets)
   //
   // PRINCIPE DRY = Don't Repeat Yourself
   // Ces fonctions retournent des widgets configurables
   // qu'on appelle plusieurs fois avec des paramètres
   // différents au lieu de dupliquer le code
-  // ════════════════════════════════════════════════════
+  // --------------------------------------------------
 
-  // ── Carte stat (compteur coloré) ──────────────────────
+  // ── Carte stat (compteur coloré) ----------------------
   // Utilisée 3 fois : Pressings, Techniciens, Intervenants
   Widget _buildStatCard({
     required int count,     // nombre à afficher

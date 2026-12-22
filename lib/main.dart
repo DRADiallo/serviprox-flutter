@@ -68,9 +68,14 @@ import 'package:memoireserviprox/features/client/ClientHomeScreen.dart';
 import 'package:provider/provider.dart';
 import 'package:memoireserviprox/features/commande/nouvelle_commande_screen.dart';
 import 'package:memoireserviprox/features/prestataire/Commande_detail_screen.dart';
-// ── Côté client ─────────────────────────────────────────────────────────────
+import 'package:provider/provider.dart';
+import 'package:memoireserviprox/features/commande/nouvelle_commande_screen.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:memoireserviprox/core/theme/enveloppe_app.dart';
 
-// ────────────────────────────────────────────────────────────────────────────
+// ── Côté client =================================
+
+// =============================================================================
 import 'core/theme/app_theme.dart';
 import 'core/services/notification_service.dart';
 
@@ -104,7 +109,7 @@ void main() async {
     debugPrint("⚠️ Firebase ignoré: $e");
   }
 
-  // ── Auto-refresh FCM ────────────────────────────────────────────────
+  // ── Auto-refresh FCM ========================================================
 FirebaseMessaging.onMessage.listen((RemoteMessage message) {
   final type = message.data['type'] ?? '';
   if (type.contains('COMMANDE') || type.contains('ETAPE') ||
@@ -115,7 +120,7 @@ FirebaseMessaging.onMessage.listen((RemoteMessage message) {
 
   runApp(
     ChangeNotifierProvider(
-      create: (_) => SettingsProvider(),
+      create: (_) => SettingsProvider()..load(),
       child: const ServiProxApp(),
     ),
   );
@@ -126,10 +131,27 @@ class ServiProxApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Theme et langue choisis dans Parametres : ils s'appliquent a toute l'application
+    final reglages = context.watch<SettingsProvider>();
     return MaterialApp(
       title: 'ServiProx',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.lightTheme,
+            theme: AppTheme.lightTheme,
+      locale: reglages.flutterLocale,
+      supportedLocales: const [
+        Locale('fr', 'FR'),
+        Locale('en', 'US'),
+        Locale('ar', 'SA'),
+      ],
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      builder: (context, child) => EnveloppeApp(
+        modeTheme: reglages.themeMode,
+        child: child ?? const SizedBox.shrink(),
+      ),
       home: const SplashScreen(),
 
       onGenerateRoute: (routeSettings) {
@@ -138,13 +160,13 @@ class ServiProxApp extends StatelessWidget {
 
         switch (routeSettings.name) {
 
-          // ── Accueil client ─────────────────────────────────────────────
+          // ── Accueil client =================================
           case '/client-home':
             return MaterialPageRoute(
               builder: (_) => const ClientHomeScreen(),
             );
 
-          // ── Nouvelle commande (générique) ──────────────────────────────
+          // ── Nouvelle commande (générique) =================================
           case '/nouvelle-commande':
             return MaterialPageRoute(
               builder: (_) => NouvelleCommandeCarteScreen(
@@ -152,7 +174,7 @@ class ServiProxApp extends StatelessWidget {
                     args?['prestataire'] as Map<String, dynamic>? ?? {},
               ));
 
-          // ── Détail commande prestataire ────────────────────────────────
+          // ── Détail commande prestataire =================================
           case '/commande-detail':
             return MaterialPageRoute(
               builder: (_) => CommandeDetailScreen(

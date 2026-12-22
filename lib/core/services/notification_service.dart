@@ -2,6 +2,8 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import '../constants/api_constants.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../constants/api_constants.dart';
 import 'auth_storage.dart';
 
 class NotificationService {
@@ -60,7 +62,7 @@ static Future<void> saveFcmTokenAfterLogin()
     if (token != null) {
       await _saveTokenToBackend(token);
       debugPrint(
-        "✅ FCM Token sauvegardé après login");
+        " FCM Token sauvegardé après login");
     }
   } catch (e) {
     debugPrint("⚠️ Erreur FCM: $e");
@@ -83,6 +85,13 @@ static Future<void> _saveTokenToBackend(
       return;
     }
 
+    // Notifications push coupees dans Parametres : on n'enregistre pas ce telephone
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool('pref_notif') == false) {
+      debugPrint('Notifications push coupees dans les reglages : token ignore');
+      return;
+    }
+
     final response = await http.post(
       Uri.parse(
         '${ApiConstants.baseUrl}/notification'
@@ -95,7 +104,7 @@ static Future<void> _saveTokenToBackend(
     );
 
     if (response.statusCode == 200) {
-      debugPrint("✅ FCM Token sauvegardé !");
+      debugPrint(" FCM Token sauvegardé !");
     }
   } catch (e) {
     debugPrint("Erreur save FCM token: $e");

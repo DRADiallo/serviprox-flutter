@@ -10,7 +10,7 @@ class SettingsProvider extends ChangeNotifier {
   static const _keyLang  = 'pref_lang';  // 'fr' | 'en' | 'ar'
   static const _keyNotif = 'pref_notif';
 
-  String _themeMode    = 'system';
+  String _themeMode    = 'light';
   String _locale       = 'fr';
   bool   _notifEnabled = true;
 
@@ -35,7 +35,7 @@ class SettingsProvider extends ChangeNotifier {
   /// Charger les préférences sauvegardées (appeler dans main() avant runApp).
   Future<void> load() async {
     final p = await SharedPreferences.getInstance();
-    _themeMode    = p.getString(_keyTheme) ?? 'system';
+    _themeMode    = p.getString(_keyTheme) ?? 'light';
     _locale       = p.getString(_keyLang)  ?? 'fr';
     _notifEnabled = p.getBool(_keyNotif)   ?? true;
     notifyListeners();
