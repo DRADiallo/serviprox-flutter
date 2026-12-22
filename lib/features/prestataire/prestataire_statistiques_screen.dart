@@ -432,7 +432,7 @@ List<PieChartSectionData> get _sections {
       PieChartSectionData(
         value: 1,
         color: AppColors.border,
-        title: 'Aucune',
+        title: tr(context, 'Aucune'),
         radius: 80,
         titleStyle: GoogleFonts.poppins(
           fontSize: 12,

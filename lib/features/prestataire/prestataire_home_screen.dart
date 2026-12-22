@@ -688,7 +688,14 @@ class _PrestataireHomeScreenState
           setState(() => _selectedIndex = i),
       backgroundColor: Colors.white,
       indicatorColor: AppColors.greenLight,
-      destinations: destinations,
+            destinations: [
+        for (final d in destinations)
+          NavigationDestination(
+            icon: d.icon,
+            selectedIcon: d.selectedIcon,
+            label: tr(context, d.label),
+          ),
+      ],
     );
   }
 

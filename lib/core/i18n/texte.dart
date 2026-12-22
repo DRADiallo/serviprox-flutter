@@ -27,6 +27,10 @@ import 'package:flutter/widgets.dart' as w show Text;
 import 'traductions_ar.dart';
 import 'traductions_en.dart';
 
+// PhotoProtegee (photos et logos qui gardent leurs couleurs en mode sombre) est disponible partout ou ce fichier
+// est importe : voir lib/core/theme/enveloppe_app.dart.
+export 'package:memoireserviprox/core/theme/enveloppe_app.dart' show PhotoProtegee;
+
 /// Langue courante, utilisee seulement quand le contexte ne la donne pas.
 class LangueApp {
   LangueApp._();
@@ -122,7 +126,7 @@ class Traducteur {
     return resultat;
   }
 
-  static String _calculer(String source, String langue) {
+  static String _calculer(String source, String langue, [int profondeur = 0]) {
     final dictionnaire = _dictionnaire(langue);
     final normalise = normaliserTexte(source);
     final direct = dictionnaire[normalise];
@@ -136,12 +140,28 @@ class Traducteur {
       }
       final groupes = <String>[];
       for (var i = 1; i <= trouve.groupCount; i++) {
-        final morceau = trouve.group(i) ?? '';
-        groupes.add(dictionnaire[normaliserTexte(morceau)] ?? morceau);
+        groupes.add(_traduireMorceau(trouve.group(i) ?? '', langue, profondeur));
       }
       return _remplir(modele.valeur, groupes);
     }
     return source;
+  }
+
+  /// Une valeur variable a l'interieur d'un texte ("le client", "2 pieces"...) : dictionnaire,
+  /// puis modeles (deux niveaux au plus). Une valeur inconnue (nom, nombre) reste telle quelle.
+  static String _traduireMorceau(String morceau, String langue, int profondeur) {
+    final normalise = normaliserTexte(morceau);
+    if (normalise.isEmpty) {
+      return morceau;
+    }
+    final direct = _dictionnaire(langue)[normalise];
+    if (direct != null) {
+      return direct;
+    }
+    if (profondeur >= 2) {
+      return morceau;
+    }
+    return _calculer(morceau, langue, profondeur + 1);
   }
 
   static List<_Modele> _modelesDe(String langue) {
@@ -155,7 +175,7 @@ class Traducteur {
         return;
       }
       final morceaux = cle.split('{}');
-      final motif = '^${morceaux.map(RegExp.escape).join('(.+?)')}\$';
+      final motif = '^${morceaux.map(RegExp.escape).join('(.*?)')}\$';
       var fixe = 0;
       for (final m in morceaux) {
         fixe += m.length;

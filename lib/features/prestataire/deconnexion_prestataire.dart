@@ -12,11 +12,13 @@
 // Utilisation (un seul appel, valable depuis le menu ET depuis les Parametres) :
 //   onTap: () => confirmerDeconnexionPrestataire(context),
 //
+// Les textes passent par le Text de texte.dart : ils s'affichent en francais, anglais ou arabe selon la langue choisie.
 // Aucune regle metier ici et aucun if(typeService) : c'est de la gestion de session.
 
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
 import 'package:google_fonts/google_fonts.dart';
 import 'package:memoireserviprox/core/constants/app_colors.dart';
+import 'package:memoireserviprox/core/i18n/texte.dart';
 import 'package:memoireserviprox/core/services/auth_storage.dart';
 import 'package:memoireserviprox/features/auth/login_screen.dart';
 
