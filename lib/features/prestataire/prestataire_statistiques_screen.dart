@@ -1,7 +1,9 @@
 import 'package:fl_chart/fl_chart.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import 'package:memoireserviprox/core/i18n/texte.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
+//import 'package:memoireserviprox/core/i18n/texte.dart' hide Text;
 import 'dart:convert';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/api_constants.dart';

@@ -9,7 +9,8 @@
 // Couche 2 : un etat que le systeme ne connait pas recoit un bouton dont le texte est forme
 //            automatiquement (aucun nom de service n'est ecrit ici).
 
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import 'package:memoireserviprox/core/i18n/texte.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:memoireserviprox/core/constants/app_colors.dart';
 

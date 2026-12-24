@@ -9,9 +9,11 @@
 // COULEURS : AppColors.green (#27500A) pour le prestataire
 
 import 'dart:convert';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import 'package:memoireserviprox/core/i18n/texte.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
+//import 'package:memoireserviprox/core/i18n/texte.dart' hide Text;
 import 'package:memoireserviprox/features/fiches/fiche_garde.dart';
 import 'package:memoireserviprox/features/prestataire/filtres_commandes.dart';
 import 'package:memoireserviprox/features/prestataire/prealable_bilan.dart';
@@ -107,7 +109,7 @@ class _PrestataireCommandesScreenState
   }
 }
 
-  // ── Charger la configuration du prestataire ────────────────────────────
+  // ── Charger la configuration du prestataire -------------------------------
   Future<void> _loadConfig() async {
   try {
     final token = await AuthStorage.getToken();
@@ -165,7 +167,7 @@ class _PrestataireCommandesScreenState
     return [];
   }
 
-  // ── Charger les commandes du prestataire ───────────────────────────────
+  // ── Charger les commandes du prestataire ---------------------------------------
   Future<void> _loadCommandes({bool triggerSetState = false}) async {
   try {
     final token = await AuthStorage.getToken();
@@ -487,7 +489,7 @@ class _PrestataireCommandesScreenState
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             autofocus: true,
             decoration: InputDecoration(
-              hintText: '0.00', suffixText: 'FCFA',
+              hintText: tr(context, '0.00'), suffixText: 'FCFA',
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(8),

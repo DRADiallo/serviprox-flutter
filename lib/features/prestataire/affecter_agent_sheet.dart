@@ -7,7 +7,8 @@
 // service de la commande (Couche 2), lue par le serveur. Un nouveau service apparaît
 // donc dans cette feuille sans que ce fichier change.
 
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import 'package:memoireserviprox/core/i18n/texte.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:memoireserviprox/core/constants/app_colors.dart';
 import 'package:memoireserviprox/features/agent/mission/mission_agent_api.dart';

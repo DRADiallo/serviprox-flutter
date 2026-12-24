@@ -6,6 +6,7 @@ import 'package:memoireserviprox/features/prestataire/prestataire_home_screen.da
 import '../../core/constants/app_colors.dart';
 import '../home/home_screen.dart';
 import 'register_screen.dart';
+import 'mot_de_passe_oublie_screen.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../../core/constants/api_constants.dart';
@@ -262,19 +263,33 @@ final List<Map<String, String>> _indicatifs = [
   // }
 
   // ← AJOUT : Mot de passe oublié
-  void _forgotPassword() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(20),
+  void _forgotPassword() async {
+    // Nouvel ecran en 2 etapes : e-mail + telephone, puis code + nouveau mot de passe
+    final email = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => MotDePasseOublieScreen(
+          emailInitial: _emailController.text.trim(),
+          telephoneInitial: _phoneController.text.trim().isEmpty
+              ? ''
+              : '$_selectedIndicatif ${_phoneController.text.trim()}',
         ),
       ),
-      builder: (context) => _ForgotPasswordSheet(),
     );
+    if (!mounted) {
+      return;
+    }
+    // Mot de passe change : l'e-mail est pre-rempli, l'ancien mot de passe tape est efface
+    if (email != null && email.isNotEmpty) {
+      _emailController.text = email;
+      _passwordController.clear();
+    }
   }
+
+  // Ancienne feuille " Mot de passe oublie " (elle n'envoyait rien) : gardee, plus utilisee
+  // ignore: unused_element
+  // void _forgotPasswordAncien() {
+  //   showModalBottomSheet(
 
   @override
   Widget build(BuildContext context) {

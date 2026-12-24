@@ -17,6 +17,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
+import 'package:memoireserviprox/core/i18n/texte.dart' hide Text;
+import 'package:memoireserviprox/core/i18n/texte.dart' hide Text;
 import 'package:memoireserviprox/features/prestataire/position_atelier_carte.dart';
 import 'dart:convert';
 
@@ -24,9 +26,9 @@ import '../../core/constants/app_colors.dart';
 import '../../core/constants/api_constants.dart';
 import '../../core/services/auth_storage.dart';
 
-// ─────────────────────────────────────────────────────────────
+// -------------------------------------------------------------
 // MODÈLES LOCAUX
-// ─────────────────────────────────────────────────────────────
+// -------------------------------------------------------------
 
 class _Prestation {
   TextEditingController nomCtrl;
@@ -472,9 +474,9 @@ class _ConfigurerServiceScreenV2State
     );
   }
 
-  // ─────────────────────────────────────────────────
+  // -------------------------------------------------
   // APP BAR
-  // ─────────────────────────────────────────────────
+  // -------------------------------------------------
   PreferredSizeWidget _buildAppBar() {
     return AppBar(
       backgroundColor: AppColors.primary,
@@ -509,9 +511,9 @@ class _ConfigurerServiceScreenV2State
     );
   }
 
-  // ─────────────────────────────────────────────────
+  // -------------------------------------------------
   // HEADER ZONE (toujours visible au-dessus des tabs)
-  // ─────────────────────────────────────────────────
+  // -------------------------------------------------
   Widget _buildZoneHeader() {
     return Container(
       color: Colors.white,
@@ -537,9 +539,9 @@ class _ConfigurerServiceScreenV2State
     );
   }
 
-  // ─────────────────────────────────────────────────
+  // ─---------------------------------------------------
   // TAB BAR
-  // ─────────────────────────────────────────────────
+  // ---------------------------------------------------
   Widget _buildTabBar() {
     return Container(
       color: Colors.white,
@@ -551,18 +553,23 @@ class _ConfigurerServiceScreenV2State
         labelStyle: GoogleFonts.poppins(
             fontSize: 13, fontWeight: FontWeight.w600),
         unselectedLabelStyle: GoogleFonts.poppins(fontSize: 13),
-        tabs: const [
-          Tab(text: 'Prestations'),
-          Tab(text: 'Formulaire'),
-          Tab(text: 'Étapes'),
-        ],
+        // tabs: const [
+        //   Tab(text: 'Prestations'),
+        //   Tab(text: 'Formulaire'),
+        //   Tab(text: 'Étapes'),
+        // ],
+        tabs: [
+        Tab(text: tr(context, 'Prestations')),
+        Tab(text: tr(context, 'Formulaire')),
+        Tab(text: tr(context, 'Étapes')),
+        ]
       ),
     );
   }
 
-  // ═══════════════════════════════════════════════
+  // ===============================================
   // ONGLET 1 — PRESTATIONS
-  // ═══════════════════════════════════════════════
+  // ===============================================
   Widget _buildTab1Prestations() {
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -712,8 +719,8 @@ class _ConfigurerServiceScreenV2State
               controller: p.prixCtrl,
               keyboardType: TextInputType.number,
               style: GoogleFonts.poppins(fontSize: 13),
-              decoration: const InputDecoration(
-                hintText: 'Prix (FCFA)',
+              decoration: InputDecoration(
+              hintText: tr(context, 'Prix (FCFA)'),
                 border: InputBorder.none,
                 isDense: true,
               ),
@@ -967,7 +974,7 @@ class _ConfigurerServiceScreenV2State
                   child: TextFormField(
                     initialValue: c.options[i],
                     style: GoogleFonts.poppins(fontSize: 13),
-                    decoration: const InputDecoration(
+                    decoration:  InputDecoration(
                       hintText: 'Option…',
                       border: InputBorder.none,
                       isDense: true,
@@ -996,9 +1003,9 @@ class _ConfigurerServiceScreenV2State
     );
   }
 
-  // ═══════════════════════════════════════════════
+  // =================================================
   // ONGLET 3 — ÉTAPES WORKFLOW
-  // ═══════════════════════════════════════════════
+  // =================================================
   Widget _buildTab3Etapes() {
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -1178,7 +1185,7 @@ class _ConfigurerServiceScreenV2State
               controller: ctrl,
               style: GoogleFonts.poppins(fontSize: 13),
               textCapitalization: TextCapitalization.characters,
-              decoration: const InputDecoration(
+              decoration:  InputDecoration(
                 hintText: 'Ex: EN_TRAITEMENT, DIAGNOSTIC…',
                 hintStyle: TextStyle(color: Colors.grey, fontSize: 12),
                 border: InputBorder.none,

@@ -7,7 +7,8 @@
 // il réutilise MissionActions.appeler, déjà utilisé côté agent. Rien n'est composé sans que
 // le prestataire valide l'appel. Pas de numéro connu → pas de bouton.
 
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import 'package:memoireserviprox/core/i18n/texte.dart';
 import 'package:memoireserviprox/core/constants/app_colors.dart';
 import 'package:memoireserviprox/features/agent/mission/mission_actions.dart';
 

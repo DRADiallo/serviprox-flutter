@@ -1,6 +1,7 @@
 // lib/features/prestataire/parametres_screen.dart
 
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import 'package:memoireserviprox/core/i18n/texte.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:memoireserviprox/core/controllers/SettingsProvider.dart';

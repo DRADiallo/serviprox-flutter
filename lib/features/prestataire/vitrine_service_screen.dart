@@ -15,10 +15,13 @@
 
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+//import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import 'package:memoireserviprox/core/i18n/texte.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
+//import 'package:memoireserviprox/core/i18n/texte.dart' hide Text;
 
 import '../../core/constants/api_constants.dart';
 import '../../core/constants/app_colors.dart';
@@ -206,10 +209,10 @@ class _VitrineServiceScreenState extends State<VitrineServiceScreen> {
       initialTime: ouverture ? j.de : j.a,
       helpText:
           '${ouverture ? 'Ouverture' : 'Fermeture'} · ${_nomsJours[index]}',
-      cancelText: 'Annuler',
+      cancelText: tr(context, 'Annuler'),
       confirmText: 'OK',
-      hourLabelText: 'Heure',
-      minuteLabelText: 'Minute',
+      hourLabelText: tr(context, 'Heure'),
+      minuteLabelText: tr(context, 'Minute'),
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
         child: child ?? const SizedBox.shrink(),
@@ -445,10 +448,10 @@ class _VitrineServiceScreenState extends State<VitrineServiceScreen> {
                 maxLines: 2,
                 textCapitalization: TextCapitalization.sentences,
                 style: GoogleFonts.poppins(fontSize: 13),
-                decoration: const InputDecoration(
-                  labelText: 'Description courte',
-                  hintText: 'Ex : Spécialiste habits de fête et costumes',
-                ),
+                decoration: InputDecoration(
+                labelText: tr(context, 'Description courte'),
+                hintText: tr(context, 'Ex : Spécialiste habits de fête et costumes'),
+              ),
               ),
               const SizedBox(height: 8),
               TextField(
@@ -457,10 +460,10 @@ class _VitrineServiceScreenState extends State<VitrineServiceScreen> {
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 maxLength: 3,
                 style: GoogleFonts.poppins(fontSize: 13),
-                decoration: const InputDecoration(
-                  labelText: 'Délai habituel de traitement',
-                  hintText: 'Ex : 48',
-                  suffixText: 'heures',
+                decoration: InputDecoration(
+                  labelText: tr(context, 'Délai habituel de traitement'),
+                  hintText: tr(context, 'Ex : 48'),
+                  suffixText: tr(context, 'heures'),
                 ),
               ),
               const SizedBox(height: 4),

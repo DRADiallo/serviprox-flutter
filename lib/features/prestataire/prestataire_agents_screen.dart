@@ -1,14 +1,16 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Text;
+import 'package:memoireserviprox/core/i18n/texte.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
+//import 'package:memoireserviprox/core/i18n/texte.dart' hide Text;
 import 'dart:convert';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/api_constants.dart';
 import '../../core/services/auth_storage.dart';
 
-// ══════════════════════════════════════════════════════
+// ==========================================================
 // MODÈLE AGENT
-// ══════════════════════════════════════════════════════
+// ==========================================================
 class AgentModel {
   final int id;
   final String nom;
@@ -61,9 +63,9 @@ class AgentModel {
   }
 }
 
-// ══════════════════════════════════════════════════════
+// ----------------------------------------------------------
 // ÉCRAN AGENTS
-// ══════════════════════════════════════════════════════
+// ==========================================================
 class PrestataireAgentsScreen extends StatefulWidget {
   const PrestataireAgentsScreen({super.key});
 
@@ -84,7 +86,7 @@ class _PrestataireAgentsScreenState
     _loadAgents();
   }
 
-  // ── Charger les agents ────────────────────────────
+  // ── Charger les agents ------------------------------
   Future<void> _loadAgents() async {
     setState(() => _isLoading = true);
     try {
@@ -236,7 +238,7 @@ class _PrestataireAgentsScreenState
     );
   }
 
-  // ── État vide ──────────────────────────────────────
+  // ── État vide -----------------------------------------------
   Widget _buildEmptyState() {
     return Center(
       child: Column(
@@ -292,7 +294,7 @@ class _PrestataireAgentsScreenState
     );
   }
 
-  // ── Carte agent ────────────────────────────────────
+  // ── Carte agent -----------------------------------------------
   Widget _buildAgentCard(AgentModel agent) {
     final bool isActif = agent.statut == 'ACTIF';
 
@@ -310,7 +312,7 @@ class _PrestataireAgentsScreenState
       child: Column(
         children: [
 
-          // ── Header ─────────────────────────────────
+          // ── Header -----------------------------------------------
           Padding(
             padding: const EdgeInsets.all(14),
             child: Row(
@@ -822,11 +824,11 @@ class _PrestataireAgentsScreenState
       style: GoogleFonts.poppins(fontSize: 13),
       validator: required
         ? (v) => v == null || v.isEmpty
-            ? "Champ obligatoire" : null
+        ? tr(context, "Champ obligatoire") : null
         : null,
       decoration: InputDecoration(
-        labelText: label,
-        hintText: hint,
+        labelText: tr(context, label),
+        hintText: hint == null ? null : tr(context, hint),
         labelStyle: GoogleFonts.poppins(
           fontSize: 12, color: AppColors.textSecond),
         prefixIcon: Icon(icon,
