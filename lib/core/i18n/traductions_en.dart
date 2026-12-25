@@ -1154,4 +1154,17 @@ const Map<String, String> traductionsEn = <String, String>{
   'Un nouveau code vient d\'être demandé.': 'A new code has just been requested.',
   'Service indisponible : le serveur n\'est peut-être pas à jour.': 'Service unavailable: the server may be out of date.',
   'Code incorrect ou expiré. Vérifiez le code ou demandez-en un nouveau.': 'Incorrect or expired code. Check the code or request a new one.',
+  // Reparation : diagnostic, devis et mode de depot libre (24/12)
+  'Devis de réparation': 'Repair quote',
+  'Faire le diagnostic et le devis': 'Run the diagnosis and prepare the quote',
+  'Envoyer le devis': 'Send the quote',
+  'En attente du devis': 'Waiting for the quote',
+  '{} Vous pouvez ajuster le montant lors du devis.': '\u{1f4a1} {}\nYou can adjust the amount when preparing the quote.',
+  'À vérifier à la réception : appareil, accessoires, état.': 'To check on receipt: device, accessories, condition.',
+  'Je dépose l\'appareil à l\'atelier': 'I drop the device off at the workshop',
+  'Le technicien vient chercher l\'appareil': 'The technician comes to pick up the device',
+  'À l\'atelier': 'At the workshop',
+  'Souhaitez-vous qu\'on vous rapporte l\'appareil à domicile ?': 'Would you like us to bring the device back to your home?',
+  'Oui, rapportez-moi l\'appareil': 'Yes, bring the device back to me',
+  'Non, je viendrai le récupérer à l\'atelier': 'No, I will come and pick it up at the workshop',
 };

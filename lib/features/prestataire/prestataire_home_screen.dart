@@ -16,6 +16,7 @@ import 'package:flutter/material.dart' hide Text;
 import 'package:memoireserviprox/core/i18n/texte.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
+import 'package:memoireserviprox/features/prestataire/profil_prestataire_screen.dart';
 //import 'package:memoireserviprox/core/i18n/texte.dart' hide Text;
 import 'dart:convert';
 
@@ -549,7 +550,7 @@ class _PrestataireHomeScreenState
                     );
                   },
                 ),
-                ),
+                
                 _drawerItem(
                   icon: Icons.person_rounded,
                   label: 'Mon profil',
